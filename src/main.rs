@@ -14,6 +14,7 @@ use clap_complete::generate;
 use mdcat::{create_resource_handler, process_file};
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
 use pulldown_cmark_mdcat::{Settings, Theme};
+use syntect::highlighting::ThemeSet;
 use syntect::parsing::SyntaxSet;
 use tracing::{event, Level};
 use tracing_subscriber::filter::LevelFilter;
@@ -62,6 +63,17 @@ fn main() {
         TerminalProgram::detect()
     };
 
+    let theme_set = ThemeSet::load_defaults();
+
+    if args.list_syntax_themes {
+        let mut names: Vec<&str> = theme_set.themes.keys().map(|s| s.as_str()).collect();
+        names.sort();
+        for name in names {
+            println!("{name}");
+        }
+        std::process::exit(0);
+    }
+
     if args.detect_and_exit {
         println!("Terminal: {terminal}");
     } else {
@@ -76,12 +88,25 @@ fn main() {
             terminal_size
         };
 
+        let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or("Solarized (dark)");
+        let syntax_theme = match theme_set.themes.get(syntax_theme_name) {
+            Some(theme) => theme.clone(),
+            None => {
+                eprintln!(
+                    "Error: unknown syntax theme '{syntax_theme_name}'. \
+                     Use --list-syntax-themes to see available themes."
+                );
+                std::process::exit(1);
+            }
+        };
+
         let exit_code = match Output::new(args.paginate()) {
             Ok(mut output) => {
                 let settings = Settings {
                     terminal_capabilities: terminal.capabilities(),
                     terminal_size,
                     syntax_set: &SyntaxSet::load_defaults_newlines(),
+                    syntax_theme,
                     theme: Theme::default(),
                 };
                 event!(

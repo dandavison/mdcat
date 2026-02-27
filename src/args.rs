@@ -110,6 +110,12 @@ pub struct CommonArgs {
     /// Generate completions for a shell to standard output and exit.
     #[arg(long)]
     pub completions: Option<Shell>,
+    /// Syntax highlighting theme for code blocks.
+    #[arg(long = "syntax-theme", value_name = "NAME")]
+    pub syntax_theme: Option<String>,
+    /// List available syntax highlighting themes and exit.
+    #[arg(long = "list-syntax-themes")]
+    pub list_syntax_themes: bool,
 }
 
 /// What resources mdcat may access.
