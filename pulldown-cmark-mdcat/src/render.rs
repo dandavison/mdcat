@@ -21,7 +21,7 @@ use textwrap::core::display_width;
 use tracing::{event, instrument, Level};
 use url::Url;
 
-use crate::render::highlighting::highlighter;
+use crate::render::highlighting::make_highlighter;
 use crate::resources::ResourceUrlHandler;
 use crate::theme::CombineStyle;
 use crate::{Environment, Settings};
@@ -495,14 +495,16 @@ pub fn write_event<'a, W: Write>(
 
         // Highlighted code blocks
         (Stacked(stack, HighlightBlock(mut attrs)), Text(text)) => {
+            let highlighter = make_highlighter(&settings.syntax_theme);
             for line in LinesWithEndings::from(&text) {
                 let ops = attrs
                     .parse_state
                     .parse_line(line, settings.syntax_set)
                     .expect("syntect parsing shouldn't fail in mdcat");
-                highlighting::write_as_ansi(
+                highlighting::write_highlighted(
                     writer,
-                    HighlightIterator::new(&mut attrs.highlight_state, &ops, line, highlighter()),
+                    HighlightIterator::new(&mut attrs.highlight_state, &ops, line, &highlighter),
+                    attrs.color_mode,
                 )?;
                 if text.ends_with('\n') {
                     write_indent(writer, attrs.indent)?;

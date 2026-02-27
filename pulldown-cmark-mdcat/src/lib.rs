@@ -42,6 +42,7 @@ use std::path::Path;
 
 use gethostname::gethostname;
 use pulldown_cmark::Event;
+use syntect::highlighting::Theme as SyntectTheme;
 use syntect::parsing::SyntaxSet;
 use tracing::instrument;
 use url::Url;
@@ -67,6 +68,8 @@ pub struct Settings<'a> {
     pub terminal_size: TerminalSize,
     /// Syntax set for syntax highlighting of code blocks.
     pub syntax_set: &'a SyntaxSet,
+    /// Syntect theme for syntax highlighting of code blocks.
+    pub syntax_theme: SyntectTheme,
     /// Colour theme for mdcat
     pub theme: Theme,
 }
@@ -177,6 +180,7 @@ mod tests {
             markup,
             &Settings {
                 syntax_set: &SyntaxSet::default(),
+                syntax_theme: SyntectTheme::default(),
                 terminal_capabilities: TerminalProgram::Dumb.capabilities(),
                 terminal_size: TerminalSize::default(),
                 theme: Theme::default(),

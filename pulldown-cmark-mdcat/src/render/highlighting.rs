@@ -6,76 +6,113 @@
 
 //! Tools for syntax highlighting.
 
-use anstyle::{AnsiColor, Effects};
-use std::{
-    io::{Result, Write},
-    sync::OnceLock,
-};
+use anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor};
+use std::io::{Result, Write};
 use syntect::highlighting::{FontStyle, Highlighter, Style, Theme};
 
-static SOLARIZED_DARK_DUMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/theme.dump"));
-static THEME: OnceLock<Theme> = OnceLock::new();
-static HIGHLIGHTER: OnceLock<Highlighter> = OnceLock::new();
-
-fn theme() -> &'static Theme {
-    THEME.get_or_init(|| syntect::dumps::from_binary(SOLARIZED_DARK_DUMP))
+/// Whether to map colours to ANSI or emit truecolor.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum SyntaxColorMode {
+    /// Map Solarized accent RGB values to ANSI 16-colour palette; base colours
+    /// become the terminal default. Unknown colours fall through to truecolor.
+    SolarizedAnsi,
+    /// Emit foreground as 24-bit RGB.
+    Truecolor,
 }
 
-pub fn highlighter() -> &'static Highlighter<'static> {
-    HIGHLIGHTER.get_or_init(|| Highlighter::new(theme()))
+/// Create a [`Highlighter`] from a syntect theme.
+pub fn make_highlighter(theme: &Theme) -> Highlighter<'_> {
+    Highlighter::new(theme)
 }
 
-/// Write regions as ANSI 8-bit coloured text.
+/// Whether `name` refers to a Solarized theme variant.
+pub fn is_solarized(name: &str) -> bool {
+    name.starts_with("Solarized")
+}
+
+/// Map a syntect foreground colour to an [`anstyle::Color`].
 ///
-/// We use this function to simplify syntax highlighting to 8-bit ANSI values
-/// which every theme provides.  Contrary to 24 bit colours this gives us a good
-/// guarantee that highlighting works with any terminal colour theme, whether
-/// light or dark, and saves us all the hassle of mismatching colours.
+/// Handles the alpha channel convention used by syntect/bat themes:
+///   - `alpha == 0`: terminal palette colour encoded in `r` (0-7 = standard
+///     ANSI, 8-255 = extended 256-colour palette).
+///   - `alpha == 1`: terminal default foreground (no colour escape).
+///   - Otherwise: actual RGB or Solarized-mapped colour.
+fn fg_color(fg: syntect::highlighting::Color, mode: SyntaxColorMode) -> Option<Color> {
+    if fg.a == 0 {
+        Some(match fg.r {
+            0 => AnsiColor::Black.into(),
+            1 => AnsiColor::Red.into(),
+            2 => AnsiColor::Green.into(),
+            3 => AnsiColor::Yellow.into(),
+            4 => AnsiColor::Blue.into(),
+            5 => AnsiColor::Magenta.into(),
+            6 => AnsiColor::Cyan.into(),
+            7 => AnsiColor::White.into(),
+            n => Ansi256Color(n).into(),
+        })
+    } else if fg.a == 1 {
+        None
+    } else {
+        match mode {
+            SyntaxColorMode::SolarizedAnsi => solarized_fg(fg.r, fg.g, fg.b),
+            SyntaxColorMode::Truecolor => Some(Color::Rgb(RgbColor(fg.r, fg.g, fg.b))),
+        }
+    }
+}
+
+/// Map Solarized RGB to ANSI 16 colours.
 ///
-/// We assume Solarized colours here: Solarized cleanly maps to 8-bit ANSI
-/// colours so we can safely map its RGB colour values back to ANSI colours.  We
-/// do so for all accent colours, but leave "base*" colours alone: Base colours
-/// change depending on light or dark Solarized; to address both light and dark
-/// backgrounds we must map all base colours to the default terminal colours.
+/// Base colours (which differ between Solarized light and dark) map to the
+/// terminal default so that highlighting adapts to the user's colour scheme.
+/// Accent colours (identical in light and dark) map to specific ANSI colours.
+/// Unknown colours fall through to truecolor rather than panicking.
+fn solarized_fg(r: u8, g: u8, b: u8) -> Option<Color> {
+    match (r, g, b) {
+        (0x00, 0x2b, 0x36)
+        | (0x07, 0x36, 0x42)
+        | (0x58, 0x6e, 0x75)
+        | (0x65, 0x7b, 0x83)
+        | (0x83, 0x94, 0x96)
+        | (0x93, 0xa1, 0xa1)
+        | (0xee, 0xe8, 0xd5)
+        | (0xfd, 0xf6, 0xe3) => None,
+        (0xb5, 0x89, 0x00) => Some(AnsiColor::Yellow.into()),
+        (0xcb, 0x4b, 0x16) => Some(AnsiColor::BrightRed.into()),
+        (0xdc, 0x32, 0x2f) => Some(AnsiColor::Red.into()),
+        (0xd3, 0x36, 0x82) => Some(AnsiColor::Magenta.into()),
+        (0x6c, 0x71, 0xc4) => Some(AnsiColor::BrightMagenta.into()),
+        (0x26, 0x8b, 0xd2) => Some(AnsiColor::Blue.into()),
+        (0x2a, 0xa1, 0x98) => Some(AnsiColor::Cyan.into()),
+        (0x85, 0x99, 0x00) => Some(AnsiColor::Green.into()),
+        _ => Some(Color::Rgb(RgbColor(r, g, b))),
+    }
+}
+
+/// Write highlighted regions to `writer`.
 ///
-/// Furthermore we completely ignore any background colour settings, to avoid
-/// conflicts with the terminal colour themes.
-pub fn write_as_ansi<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
+/// Emits foreground colours and font effects (bold, italic, underline).
+/// Background colours are deliberately ignored so the terminal's own
+/// background shows through.
+pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
     writer: &mut W,
     regions: I,
+    mode: SyntaxColorMode,
 ) -> Result<()> {
     for (style, text) in regions {
-        let rgb = {
-            let fg = style.foreground;
-            (fg.r, fg.g, fg.b)
-        };
-        let color = match rgb {
-            // base03, base02, base01, base00, base0, base1, base2, and base3
-            (0x00, 0x2b, 0x36)
-            | (0x07, 0x36, 0x42)
-            | (0x58, 0x6e, 0x75)
-            | (0x65, 0x7b, 0x83)
-            | (0x83, 0x94, 0x96)
-            | (0x93, 0xa1, 0xa1)
-            | (0xee, 0xe8, 0xd5)
-            | (0xfd, 0xf6, 0xe3) => None,
-            (0xb5, 0x89, 0x00) => Some(AnsiColor::Yellow.into()),
-            (0xcb, 0x4b, 0x16) => Some(AnsiColor::BrightRed.into()),
-            (0xdc, 0x32, 0x2f) => Some(AnsiColor::Red.into()),
-            (0xd3, 0x36, 0x82) => Some(AnsiColor::Magenta.into()),
-            (0x6c, 0x71, 0xc4) => Some(AnsiColor::BrightMagenta.into()),
-            (0x26, 0x8b, 0xd2) => Some(AnsiColor::Blue.into()),
-            (0x2a, 0xa1, 0x98) => Some(AnsiColor::Cyan.into()),
-            (0x85, 0x99, 0x00) => Some(AnsiColor::Green.into()),
-            (r, g, b) => panic!("Unexpected RGB colour: #{r:2>0x}{g:2>0x}{b:2>0x}"),
-        };
+        let color = fg_color(style.foreground, mode);
         let font = style.font_style;
         let effects = Effects::new()
             .set(Effects::BOLD, font.contains(FontStyle::BOLD))
             .set(Effects::ITALIC, font.contains(FontStyle::ITALIC))
             .set(Effects::UNDERLINE, font.contains(FontStyle::UNDERLINE));
-        let style = anstyle::Style::new().fg_color(color).effects(effects);
-        write!(writer, "{}{}{}", style.render(), text, style.render_reset())?;
+        let ansi_style = anstyle::Style::new().fg_color(color).effects(effects);
+        write!(
+            writer,
+            "{}{}{}",
+            ansi_style.render(),
+            text,
+            ansi_style.render_reset()
+        )?;
     }
     Ok(())
 }

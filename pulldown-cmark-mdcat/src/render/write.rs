@@ -17,7 +17,7 @@ use textwrap::WordSeparator;
 
 use crate::references::*;
 use crate::render::data::{CurrentLine, CurrentTable, LinkReferenceDefinition, TableCell};
-use crate::render::highlighting::highlighter;
+use crate::render::highlighting::{is_solarized, make_highlighter, SyntaxColorMode};
 use crate::render::state::*;
 use crate::terminal::capabilities::{MarkCapability, StyleCapability, TerminalCapabilities};
 use crate::terminal::osc::{clear_link, set_link_url};
@@ -324,12 +324,20 @@ pub fn write_start_code_block<W: Write>(
                 }
                 .into()),
                 Some(syntax) => {
+                    let highlighter = make_highlighter(&settings.syntax_theme);
                     let parse_state = ParseState::new(syntax);
-                    let highlight_state = HighlightState::new(highlighter(), ScopeStack::new());
+                    let highlight_state = HighlightState::new(&highlighter, ScopeStack::new());
+                    let color_mode =
+                        if is_solarized(settings.syntax_theme.name.as_deref().unwrap_or("")) {
+                            SyntaxColorMode::SolarizedAnsi
+                        } else {
+                            SyntaxColorMode::Truecolor
+                        };
                     Ok(HighlightBlockAttrs {
                         indent,
                         highlight_state,
                         parse_state,
+                        color_mode,
                     }
                     .into())
                 }

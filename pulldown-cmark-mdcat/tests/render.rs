@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 
 use insta::{assert_snapshot, glob};
 use pulldown_cmark::{Options, Parser};
+use syntect::highlighting::{Theme as SyntectTheme, ThemeSet};
 use syntect::parsing::SyntaxSet;
 use url::Url;
 
@@ -27,9 +28,16 @@ use pulldown_cmark_mdcat::{Environment, Theme};
 static TEST_READ_LIMIT: u64 = 5_242_880;
 
 static SYNTAX_SET: OnceLock<SyntaxSet> = OnceLock::new();
+static SYNTAX_THEME: OnceLock<SyntectTheme> = OnceLock::new();
 
 fn syntax_set() -> &'static SyntaxSet {
     SYNTAX_SET.get_or_init(SyntaxSet::load_defaults_newlines)
+}
+
+fn syntax_theme() -> SyntectTheme {
+    SYNTAX_THEME
+        .get_or_init(|| ThemeSet::load_defaults().themes["Solarized (dark)"].clone())
+        .clone()
 }
 
 fn resource_handler() -> DispatchingResourceHandler {
@@ -70,18 +78,21 @@ fn test_render() {
         terminal_size: TerminalSize::default(),
         theme: Theme::default(),
         syntax_set: syntax_set(),
+        syntax_theme: syntax_theme(),
     };
     let ansi_settings = Settings {
         terminal_capabilities: TerminalProgram::Ansi.capabilities(),
         terminal_size: TerminalSize::default(),
         theme: Theme::default(),
         syntax_set: syntax_set(),
+        syntax_theme: syntax_theme(),
     };
     let iterm2_settings = Settings {
         terminal_capabilities: TerminalProgram::ITerm2.capabilities(),
         terminal_size: TerminalSize::default(),
         theme: Theme::default(),
         syntax_set: syntax_set(),
+        syntax_theme: syntax_theme(),
     };
 
     glob!("markdown/**/*.md", |markdown_file| {
