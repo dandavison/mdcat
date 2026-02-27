@@ -43,9 +43,6 @@ temp-env = { version = "0.3.6", default-features = false }
 insta = { workspace = true }
 regex = { version = "1.10.6", default-features = false }
 
-[build-dependencies]
-syntect = { workspace = true, features = ["plist-load", "dump-create"] }
-
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "0.38.34", default-features = false, features = ["std", "termios", "system"] }
 

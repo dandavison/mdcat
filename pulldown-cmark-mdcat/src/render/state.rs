@@ -9,6 +9,8 @@ use std::borrow::Borrow;
 use syntect::highlighting::HighlightState;
 use syntect::parsing::ParseState;
 
+use crate::render::highlighting::SyntaxColorMode;
+
 /// Whether to add a margin.
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub(super) enum MarginControl {
@@ -162,6 +164,8 @@ pub struct HighlightBlockAttrs {
     /// Code blocks in nested blocks such as quotes, lists, etc. gain an additional indent to align
     /// them in the surrounding block.
     pub(super) indent: u16,
+    /// How to map syntect colours to terminal output.
+    pub(super) color_mode: SyntaxColorMode,
 }
 
 #[derive(Debug, PartialEq)]
