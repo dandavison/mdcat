@@ -635,10 +635,16 @@ pub fn write_event<'a, W: Write>(
                     ..data
                 }))
         }
-        // Inline blocks don't wrap
+        // Inline blocks don't wrap but track display width for heading rules
         (Stacked(stack, Inline(InlineBlock, attrs)), Text(text)) => {
-            write_styled(writer, &settings.terminal_capabilities, &attrs.style, text)?;
-            Ok(stack.current(Inline(InlineBlock, attrs)).and_data(data))
+            write_styled(writer, &settings.terminal_capabilities, &attrs.style, &text)?;
+            let length = data.current_line.length + display_width(&text) as u16;
+            Ok(stack
+                .current(Inline(InlineBlock, attrs))
+                .and_data(data.current_line(CurrentLine {
+                    length,
+                    trailing_space: None,
+                })))
         }
         (Stacked(stack, Inline(state, attrs)), Text(text)) => {
             let current_line = write_styled_and_wrapped(
@@ -663,8 +669,15 @@ pub fn write_event<'a, W: Write>(
                 .and_data(data.current_line(CurrentLine::empty())))
         }
         (Stacked(stack, Inline(_, _)), End(TagEnd::Heading(level))) => {
+            let heading_width = data.current_line.length;
             writeln!(writer)?;
-            write_heading_rule(writer, &settings.terminal_capabilities, settings, level)?;
+            write_heading_rule(
+                writer,
+                &settings.terminal_capabilities,
+                settings,
+                level,
+                heading_width,
+            )?;
             Ok(stack
                 .pop()
                 .and_data(data.current_line(CurrentLine::empty())))
