@@ -8,7 +8,7 @@ use std::cmp::{max, min};
 use std::io::{Result, Write};
 use std::iter::zip;
 
-use anstyle::Style;
+use anstyle::{Effects, Style};
 use pulldown_cmark::{Alignment, CodeBlockKind, HeadingLevel};
 use syntect::highlighting::HighlightState;
 use syntect::parsing::{ParseState, ScopeStack};
@@ -352,23 +352,54 @@ pub fn write_start_code_block<W: Write>(
 }
 
 pub fn write_start_heading<W: Write>(
-    writer: &mut W,
-    capabilities: &TerminalCapabilities,
+    _writer: &mut W,
+    _capabilities: &TerminalCapabilities,
     style: Style,
     level: HeadingLevel,
 ) -> Result<StackedState> {
-    write_styled(
-        writer,
-        capabilities,
-        &style,
-        "\u{2504}".repeat(level as usize),
-    )?;
-
+    let style = heading_level_style(style, level);
     // Headlines never wrap, so indent doesn't matter
     Ok(StackedState::Inline(
         InlineState::InlineBlock,
         InlineAttrs { style, indent: 0 },
     ))
+}
+
+fn heading_level_style(base: Style, level: HeadingLevel) -> Style {
+    match level {
+        HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3 => base,
+        HeadingLevel::H4 => {
+            let effects = base.get_effects().set(Effects::BOLD, false);
+            base.effects(effects)
+        }
+        HeadingLevel::H5 => Style::new().dimmed(),
+        HeadingLevel::H6 => Style::new().dimmed().italic(),
+    }
+}
+
+pub fn write_heading_rule<W: Write>(
+    writer: &mut W,
+    capabilities: &TerminalCapabilities,
+    theme: &Theme,
+    level: HeadingLevel,
+    columns: u16,
+) -> Result<()> {
+    let ch = match level {
+        HeadingLevel::H1 => Some("\u{2501}"), // ━ heavy horizontal
+        HeadingLevel::H2 => Some("\u{2500}"), // ─ light horizontal
+        _ => None,
+    };
+    if let Some(ch) = ch {
+        let rule = ch.repeat(columns as usize);
+        write_styled(
+            writer,
+            capabilities,
+            &Style::new().fg_color(Some(theme.rule_color)),
+            rule,
+        )?;
+        writeln!(writer)?;
+    }
+    Ok(())
 }
 
 fn calculate_column_widths(table: &CurrentTable) -> Option<Vec<usize>> {
