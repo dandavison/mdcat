@@ -228,7 +228,7 @@ mod tests {
 
     mod layout {
         use super::render_string_dumb;
-        use insta::assert_snapshot;
+        use insta::{assert_snapshot, with_settings};
 
         #[test]
         #[allow(non_snake_case)]
@@ -241,45 +241,55 @@ mod tests {
 
         #[test]
         fn begins_with_rule() {
-            assert_snapshot!(render_string_dumb("----").unwrap())
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb("----").unwrap())
+            })
         }
 
         #[test]
         fn begins_with_block_quote() {
-            assert_snapshot!(render_string_dumb("> Hello World").unwrap());
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb("> Hello World").unwrap());
+            })
         }
 
         #[test]
         fn rule_in_block_quote() {
-            assert_snapshot!(render_string_dumb(
-                "> Hello World
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "> Hello World
 
 > ----"
-            )
-            .unwrap());
+                )
+                .unwrap());
+            })
         }
 
         #[test]
         fn heading_in_block_quote() {
-            assert_snapshot!(render_string_dumb(
-                "> Hello World
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "> Hello World
 
 > # Hello World"
-            )
-            .unwrap())
+                )
+                .unwrap())
+            })
         }
 
         #[test]
         fn heading_levels() {
-            assert_snapshot!(render_string_dumb(
-                "
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "
 # First
 
 ## Second
 
 ### Third"
-            )
-            .unwrap())
+                )
+                .unwrap())
+            })
         }
 
         #[test]
@@ -292,43 +302,49 @@ mod tests {
 
         #[test]
         fn flush_ref_links_before_toplevel_heading() {
-            assert_snapshot!(render_string_dumb(
-                "> Hello [World](http://example.com/world)
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "> Hello [World](http://example.com/world)
 
 > # No refs before this headline
 
 # But before this"
-            )
-            .unwrap())
+                )
+                .unwrap())
+            })
         }
 
         #[test]
         fn flush_ref_links_at_end() {
-            assert_snapshot!(render_string_dumb(
-                "Hello [World](http://example.com/world)
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "Hello [World](http://example.com/world)
 
 # Headline
 
 Hello [Donald](http://example.com/Donald)"
-            )
-            .unwrap())
+                )
+                .unwrap())
+            })
         }
     }
 
     mod disabled_features {
-        use insta::assert_snapshot;
+        use insta::{assert_snapshot, with_settings};
 
         use super::render_string_dumb;
 
         #[test]
         #[allow(non_snake_case)]
         fn GH_155_do_not_choke_on_footnotes() {
-            assert_snapshot!(render_string_dumb(
-                "A footnote [^1]
+            with_settings!({snapshot_path => "../../snapshots/lib"}, {
+                assert_snapshot!(render_string_dumb(
+                    "A footnote [^1]
 
 [^1: We do not support footnotes."
-            )
-            .unwrap())
+                )
+                .unwrap())
+            })
         }
     }
 }
