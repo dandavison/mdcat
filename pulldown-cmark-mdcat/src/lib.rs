@@ -41,7 +41,7 @@ use std::io::{Error, ErrorKind, Result, Write};
 use std::path::Path;
 
 use gethostname::gethostname;
-use pulldown_cmark::Event;
+use pulldown_cmark::{Event, HeadingLevel};
 use syntect::highlighting::Theme as SyntectTheme;
 use syntect::parsing::SyntaxSet;
 use tracing::instrument;
@@ -59,6 +59,41 @@ mod theme;
 
 mod render;
 
+/// Underline strings for each heading level, repeated to terminal width.
+///
+/// An empty string means no underline for that level.
+#[derive(Debug, Clone)]
+pub struct HeadingRules {
+    rules: [String; 6],
+}
+
+impl Default for HeadingRules {
+    fn default() -> Self {
+        Self {
+            rules: [
+                "\u{2584}".into(), // H1: ▄ lower half block
+                "\u{2501}".into(), // H2: ━ heavy horizontal
+                "\u{2500}".into(), // H3: ─ light horizontal
+                String::new(),     // H4
+                String::new(),     // H5
+                String::new(),     // H6
+            ],
+        }
+    }
+}
+
+impl HeadingRules {
+    /// Get the underline pattern for the given heading level.
+    pub fn rule(&self, level: HeadingLevel) -> &str {
+        &self.rules[level as usize - 1]
+    }
+
+    /// Set the underline pattern for the given heading level.
+    pub fn set(&mut self, level: HeadingLevel, rule: String) {
+        self.rules[level as usize - 1] = rule;
+    }
+}
+
 /// Settings for markdown rendering.
 #[derive(Debug)]
 pub struct Settings<'a> {
@@ -72,6 +107,8 @@ pub struct Settings<'a> {
     pub syntax_theme: SyntectTheme,
     /// Colour theme for mdcat
     pub theme: Theme,
+    /// Underline rules for heading levels.
+    pub heading_rules: HeadingRules,
 }
 
 /// The environment to render markdown in.
@@ -184,6 +221,7 @@ mod tests {
                 terminal_capabilities: TerminalProgram::Dumb.capabilities(),
                 terminal_size: TerminalSize::default(),
                 theme: Theme::default(),
+                heading_rules: HeadingRules::default(),
             },
         )
     }

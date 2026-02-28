@@ -97,12 +97,7 @@ pub fn write_event<'a, W: Write>(
             write_mark(writer, &settings.terminal_capabilities)?;
 
             State::stack_onto(TopLevelAttrs::margin_before())
-                .current(write_start_heading(
-                    writer,
-                    &settings.terminal_capabilities,
-                    settings.theme.heading_style,
-                    level,
-                )?)
+                .current(start_heading(settings.theme.heading_style, level))
                 .and_data(data)
                 .ok()
         }
@@ -248,12 +243,10 @@ pub fn write_event<'a, W: Write>(
             let style = attrs.style;
             stack
                 .push(attrs.with_margin_before().into())
-                .current(write_start_heading(
-                    writer,
-                    &settings.terminal_capabilities,
+                .current(start_heading(
                     settings.theme.heading_style.on_top_of(&style),
                     level,
-                )?)
+                ))
                 .and_data(data)
                 .ok()
         }
@@ -381,12 +374,10 @@ pub fn write_event<'a, W: Write>(
             let style = attrs.style;
             stack
                 .push(Inline(ListItem(kind, ItemBlock), attrs))
-                .current(write_start_heading(
-                    writer,
-                    &settings.terminal_capabilities,
+                .current(start_heading(
                     settings.theme.heading_style.on_top_of(&style),
                     level,
-                )?)
+                ))
                 .and_data(data)
                 .ok()
         }
@@ -673,13 +664,7 @@ pub fn write_event<'a, W: Write>(
         }
         (Stacked(stack, Inline(_, _)), End(TagEnd::Heading(level))) => {
             writeln!(writer)?;
-            write_heading_rule(
-                writer,
-                &settings.terminal_capabilities,
-                &settings.theme,
-                level,
-                settings.terminal_size.columns,
-            )?;
+            write_heading_rule(writer, &settings.terminal_capabilities, settings, level)?;
             Ok(stack
                 .pop()
                 .and_data(data.current_line(CurrentLine::empty())))

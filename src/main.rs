@@ -12,8 +12,9 @@
 use clap::{CommandFactory, Parser};
 use clap_complete::generate;
 use mdcat::{create_resource_handler, process_file};
+use pulldown_cmark::HeadingLevel;
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
-use pulldown_cmark_mdcat::{Settings, Theme};
+use pulldown_cmark_mdcat::{HeadingRules, Settings, Theme};
 use syntect::highlighting::ThemeSet;
 use syntect::parsing::SyntaxSet;
 use tracing::{event, Level};
@@ -100,6 +101,21 @@ fn main() {
             }
         };
 
+        let mut heading_rules = HeadingRules::default();
+        let overrides = [
+            (HeadingLevel::H1, &args.h1),
+            (HeadingLevel::H2, &args.h2),
+            (HeadingLevel::H3, &args.h3),
+            (HeadingLevel::H4, &args.h4),
+            (HeadingLevel::H5, &args.h5),
+            (HeadingLevel::H6, &args.h6),
+        ];
+        for (level, opt) in overrides {
+            if let Some(rule) = opt {
+                heading_rules.set(level, rule.clone());
+            }
+        }
+
         let exit_code = match Output::new(args.paginate()) {
             Ok(mut output) => {
                 let settings = Settings {
@@ -108,6 +124,7 @@ fn main() {
                     syntax_set: &SyntaxSet::load_defaults_newlines(),
                     syntax_theme,
                     theme: Theme::default(),
+                    heading_rules,
                 };
                 event!(
                     target: "mdcat::main",
