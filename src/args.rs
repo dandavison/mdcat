@@ -116,6 +116,24 @@ pub struct CommonArgs {
     /// List available syntax highlighting themes and exit.
     #[arg(long = "list-syntax-themes")]
     pub list_syntax_themes: bool,
+    /// Underline pattern for H1 headings (repeated to terminal width).
+    #[arg(long, value_name = "PATTERN")]
+    pub h1: Option<String>,
+    /// Underline pattern for H2 headings.
+    #[arg(long, value_name = "PATTERN")]
+    pub h2: Option<String>,
+    /// Underline pattern for H3 headings.
+    #[arg(long, value_name = "PATTERN")]
+    pub h3: Option<String>,
+    /// Underline pattern for H4 headings.
+    #[arg(long, value_name = "PATTERN")]
+    pub h4: Option<String>,
+    /// Underline pattern for H5 headings.
+    #[arg(long, value_name = "PATTERN")]
+    pub h5: Option<String>,
+    /// Underline pattern for H6 headings.
+    #[arg(long, value_name = "PATTERN")]
+    pub h6: Option<String>,
 }
 
 /// What resources mdcat may access.

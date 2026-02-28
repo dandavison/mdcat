@@ -351,18 +351,9 @@ pub fn write_start_code_block<W: Write>(
     }
 }
 
-pub fn write_start_heading<W: Write>(
-    _writer: &mut W,
-    _capabilities: &TerminalCapabilities,
-    style: Style,
-    level: HeadingLevel,
-) -> Result<StackedState> {
+pub fn start_heading(style: Style, level: HeadingLevel) -> StackedState {
     let style = heading_level_style(style, level);
-    // Headlines never wrap, so indent doesn't matter
-    Ok(StackedState::Inline(
-        InlineState::InlineBlock,
-        InlineAttrs { style, indent: 0 },
-    ))
+    StackedState::Inline(InlineState::InlineBlock, InlineAttrs { style, indent: 0 })
 }
 
 fn heading_level_style(base: Style, level: HeadingLevel) -> Style {
@@ -380,21 +371,16 @@ fn heading_level_style(base: Style, level: HeadingLevel) -> Style {
 pub fn write_heading_rule<W: Write>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
-    theme: &Theme,
+    settings: &Settings,
     level: HeadingLevel,
-    columns: u16,
 ) -> Result<()> {
-    let ch = match level {
-        HeadingLevel::H1 => Some("\u{2501}"), // ━ heavy horizontal
-        HeadingLevel::H2 => Some("\u{2500}"), // ─ light horizontal
-        _ => None,
-    };
-    if let Some(ch) = ch {
-        let rule = ch.repeat(columns as usize);
+    let pattern = settings.heading_rules.rule(level);
+    if !pattern.is_empty() {
+        let rule = pattern.repeat(settings.terminal_size.columns as usize);
         write_styled(
             writer,
             capabilities,
-            &Style::new().fg_color(Some(theme.rule_color)),
+            &Style::new().fg_color(Some(settings.theme.rule_color)),
             rule,
         )?;
         writeln!(writer)?;
