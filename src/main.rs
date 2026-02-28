@@ -88,7 +88,7 @@ fn main() {
             terminal_size
         };
 
-        let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or("Solarized (dark)");
+        let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or("InspiredGitHub");
         let syntax_theme = match theme_set.themes.get(syntax_theme_name) {
             Some(theme) => theme.clone(),
             None => {
