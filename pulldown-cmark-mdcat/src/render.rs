@@ -671,8 +671,15 @@ pub fn write_event<'a, W: Write>(
                 .pop()
                 .and_data(data.current_line(CurrentLine::empty())))
         }
-        (Stacked(stack, Inline(_, _)), End(TagEnd::Heading(_))) => {
+        (Stacked(stack, Inline(_, _)), End(TagEnd::Heading(level))) => {
             writeln!(writer)?;
+            write_heading_rule(
+                writer,
+                &settings.terminal_capabilities,
+                &settings.theme,
+                level,
+                settings.terminal_size.columns,
+            )?;
             Ok(stack
                 .pop()
                 .and_data(data.current_line(CurrentLine::empty())))
