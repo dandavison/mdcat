@@ -373,10 +373,11 @@ pub fn write_heading_rule<W: Write>(
     capabilities: &TerminalCapabilities,
     settings: &Settings,
     level: HeadingLevel,
+    width: u16,
 ) -> Result<()> {
     let pattern = settings.heading_rules.rule(level);
     if !pattern.is_empty() {
-        let rule = pattern.repeat(settings.terminal_size.columns as usize);
+        let rule = pattern.repeat(width as usize);
         write_styled(
             writer,
             capabilities,
