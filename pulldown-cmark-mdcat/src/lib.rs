@@ -84,7 +84,7 @@ impl Default for HeadingRules {
                 "═".into(),    // H1
                 "━".into(),    // H2
                 "─".into(),    // H3
-                "┄".into(),    // H4
+                "╌".into(),    // H4
                 String::new(), // H5
                 String::new(), // H6
             ],
