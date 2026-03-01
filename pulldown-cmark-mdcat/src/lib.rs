@@ -71,9 +71,9 @@ impl Default for HeadingRules {
     fn default() -> Self {
         Self {
             rules: [
-                "\u{2584}".into(), // H1: ▄ lower half block
-                "\u{2501}".into(), // H2: ━ heavy horizontal
-                "\u{2500}".into(), // H3: ─ light horizontal
+                "\u{2501}".into(), // H1: ━ heavy horizontal
+                "\u{2500}".into(), // H2: ─ light horizontal
+                "\u{2504}".into(), // H3: ┄ triple dash light horizontal
                 String::new(),     // H4
                 String::new(),     // H5
                 String::new(),     // H6
