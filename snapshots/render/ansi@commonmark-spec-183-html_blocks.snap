@@ -5,6 +5,6 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/183-html_blocks.
 ---
 [32m  [0m[32m<!-- foo -->
 [0m
-[48;5;254m              [0m
-[36m[48;5;254m <!-- foo --> [0m
-[48;5;254m              [0m
+[48;5;254m[K[0m
+[36m[48;5;254m <!-- foo -->[K[0m
+[48;5;254m[K[0m

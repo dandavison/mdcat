@@ -3,10 +3,10 @@ source: pulldown-cmark-mdcat/tests/render.rs
 expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/237-block_quotes.md
 ---
-    [48;5;254m  [0m
-    [48;5;254m  [0m
+    [48;5;254m[K[0m
+    [48;5;254m[K[0m
 
 foo
 
-[48;5;254m  [0m
-[48;5;254m  [0m
+[48;5;254m[K[0m
+[48;5;254m[K[0m

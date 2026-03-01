@@ -3,11 +3,11 @@ source: pulldown-cmark-mdcat/tests/render.rs
 expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/085-setext_headings.md
 ---
-[48;5;254m     [0m
-[36m[48;5;254m Foo [0m
-[36m[48;5;254m --- [0m
-[36m[48;5;254m     [0m
-[36m[48;5;254m Foo [0m
-[48;5;254m     [0m
+[48;5;254m[K[0m
+[36m[48;5;254m Foo[K[0m
+[36m[48;5;254m ---[K[0m
+[36m[48;5;254m [K[0m
+[36m[48;5;254m Foo[K[0m
+[48;5;254m[K[0m
 
 [32m════════════════════════════════════════════════════════════════════════════════[0m

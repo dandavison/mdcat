@@ -10,8 +10,6 @@
 
 use insta::glob;
 use pulldown_cmark::{Options, Parser};
-use syntect::parsing::SyntaxSet;
-
 use pulldown_cmark_mdcat::resources::NoopResourceHandler;
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
 use pulldown_cmark_mdcat::{Environment, Settings, Theme};
@@ -39,7 +37,7 @@ fn lines_are_below_column_width_of_terminal() {
             terminal_capabilities: TerminalProgram::Ansi.capabilities(),
             terminal_size: TerminalSize::default(),
             theme: Theme::default(),
-            syntax_set: &SyntaxSet::load_defaults_newlines(),
+            syntax_set: &two_face::syntax::extra_newlines(),
             syntax_theme: syntect::highlighting::Theme::default(),
             heading_rules: pulldown_cmark_mdcat::HeadingRules::default(),
             code_block_width: pulldown_cmark_mdcat::CodeBlockWidth::default(),

@@ -16,8 +16,8 @@ use std::sync::OnceLock;
 
 use insta::{assert_snapshot, glob};
 use pulldown_cmark::{Options, Parser};
-use syntect::highlighting::{Theme as SyntectTheme, ThemeSet};
-use syntect::parsing::SyntaxSet;
+use syntect::highlighting::Theme as SyntectTheme;
+use two_face::theme::LazyThemeSet;
 use url::Url;
 
 use pulldown_cmark_mdcat::resources::*;
@@ -27,16 +27,19 @@ use pulldown_cmark_mdcat::{Environment, Theme};
 
 static TEST_READ_LIMIT: u64 = 5_242_880;
 
-static SYNTAX_SET: OnceLock<SyntaxSet> = OnceLock::new();
+static SYNTAX_SET: OnceLock<syntect::parsing::SyntaxSet> = OnceLock::new();
 static SYNTAX_THEME: OnceLock<SyntectTheme> = OnceLock::new();
 
-fn syntax_set() -> &'static SyntaxSet {
-    SYNTAX_SET.get_or_init(SyntaxSet::load_defaults_newlines)
+fn syntax_set() -> &'static syntect::parsing::SyntaxSet {
+    SYNTAX_SET.get_or_init(two_face::syntax::extra_newlines)
 }
 
 fn syntax_theme() -> SyntectTheme {
     SYNTAX_THEME
-        .get_or_init(|| ThemeSet::load_defaults().themes["Solarized (dark)"].clone())
+        .get_or_init(|| {
+            let themes: LazyThemeSet = two_face::theme::extra().into();
+            themes.get("Solarized (dark)").unwrap().clone()
+        })
         .clone()
 }
 

@@ -15,8 +15,7 @@ use mdcat::{create_resource_handler, process_file};
 use pulldown_cmark::HeadingLevel;
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
 use pulldown_cmark_mdcat::{HeadingRules, Settings, Theme};
-use syntect::highlighting::ThemeSet;
-use syntect::parsing::SyntaxSet;
+use two_face::theme::LazyThemeSet;
 use tracing::{event, Level};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::EnvFilter;
@@ -64,10 +63,10 @@ fn main() {
         TerminalProgram::detect()
     };
 
-    let theme_set = ThemeSet::load_defaults();
+    let theme_set: LazyThemeSet = two_face::theme::extra().into();
 
     if args.list_syntax_themes {
-        let mut names: Vec<&str> = theme_set.themes.keys().map(|s| s.as_str()).collect();
+        let mut names: Vec<&str> = theme_set.theme_names().collect();
         names.sort();
         for name in names {
             println!("{name}");
@@ -90,7 +89,7 @@ fn main() {
         };
 
         let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or("InspiredGitHub");
-        let syntax_theme = match theme_set.themes.get(syntax_theme_name) {
+        let syntax_theme = match theme_set.get(syntax_theme_name) {
             Some(theme) => theme.clone(),
             None => {
                 eprintln!(
@@ -139,7 +138,7 @@ fn main() {
                 let settings = Settings {
                     terminal_capabilities: terminal.capabilities(),
                     terminal_size,
-                    syntax_set: &SyntaxSet::load_defaults_newlines(),
+                    syntax_set: &two_face::syntax::extra_newlines(),
                     syntax_theme,
                     theme,
                     heading_rules,
