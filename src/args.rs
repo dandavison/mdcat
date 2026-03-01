@@ -4,8 +4,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use clap::ValueHint;
+use clap::{ValueEnum, ValueHint};
 use clap_complete::Shell;
+
+/// Paging mode for output.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum PagingMode {
+    /// Pipe output through a pager.
+    #[default]
+    Always,
+    /// Write directly to stdout.
+    Never,
+}
 
 fn after_help() -> &'static str {
     "See 'man 1 mdcat' for more information.
@@ -41,34 +51,17 @@ pub enum Command {
     Mdcat {
         #[command(flatten)]
         args: CommonArgs,
-        /// Paginate the output of mdcat with a pager like less (default for mdless).
-        #[arg(short, long, overrides_with = "no_pager")]
-        paginate: bool,
-        /// Do not paginate output (default). Overrides an earlier --paginate.
-        #[arg(short = 'P', long)]
-        no_pager: bool,
     },
     #[command(version, about, after_help = after_help(), long_version = long_version())]
     Mdless {
         #[command(flatten)]
         args: CommonArgs,
-        /// Do not paginate output (default for mdcat).
-        #[arg(short = 'P', long, overrides_with = "paginate")]
-        no_pager: bool,
-        /// Paginate the output of mdcat with a pager like less (default). Overrides an earlier --no-pager.
-        #[arg(short, long)]
-        paginate: bool,
     },
 }
 
 impl Command {
     pub fn paginate(&self) -> bool {
-        match *self {
-            // In both cases look at the option indicating the non-default
-            // behaviour; the overrides above are configured accordingly.
-            Command::Mdcat { paginate, .. } => paginate,
-            Command::Mdless { no_pager, .. } => !no_pager,
-        }
+        self.paging == PagingMode::Always
     }
 }
 
@@ -134,6 +127,9 @@ pub struct CommonArgs {
     /// Underline pattern for H6 headings.
     #[arg(long, value_name = "PATTERN")]
     pub h6: Option<String>,
+    /// Control paging of output.
+    #[arg(long, value_enum, default_value_t = PagingMode::Always)]
+    pub paging: PagingMode,
 }
 
 /// What resources mdcat may access.
