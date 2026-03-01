@@ -5,8 +5,8 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/140-fenced_code_
 ---
 foo
 
-[48;5;254m   [0m
-[36m[48;5;254mbar[0m
-[48;5;254m   [0m
+[48;5;254m     [0m
+[36m[48;5;254m bar [0m
+[48;5;254m     [0m
 
 baz

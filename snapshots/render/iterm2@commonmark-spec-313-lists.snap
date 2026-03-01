@@ -7,6 +7,6 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/313-lists.md
 
  2. b
 
-[48;5;254m    [0m
-[36m[48;5;254m3. c[0m
-[48;5;254m    [0m
+[48;5;254m      [0m
+[36m[48;5;254m 3. c [0m
+[48;5;254m      [0m

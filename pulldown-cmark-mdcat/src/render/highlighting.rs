@@ -123,6 +123,12 @@ pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
         } else {
             text
         };
+        if line_width == 0 {
+            if let Some(bg_color) = bg {
+                let bg_style = anstyle::Style::new().bg_color(Some(bg_color));
+                write!(writer, "{} {}", bg_style.render(), bg_style.render_reset())?;
+            }
+        }
         if !content.is_empty() {
             line_width += display_width(content);
             write!(
@@ -138,7 +144,7 @@ pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
                 let bg_style = anstyle::Style::new().bg_color(Some(bg_color));
                 match pad_to {
                     Some(width) => {
-                        let padding = width.saturating_sub(line_width);
+                        let padding = width.saturating_sub(line_width) + 1;
                         write!(
                             writer,
                             "{}{}{}",

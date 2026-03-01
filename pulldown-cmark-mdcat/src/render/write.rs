@@ -288,10 +288,10 @@ pub fn write_code_block_text<W: Write>(
     match capabilities.style {
         Some(StyleCapability::Ansi) => match pad_to {
             Some(width) => {
-                let padding = width.saturating_sub(display_width(content));
+                let padding = width.saturating_sub(display_width(content)) + 1;
                 write!(
                     writer,
-                    "{}{}{}{}",
+                    "{} {}{}{}",
                     style_with_bg.render(),
                     content,
                     " ".repeat(padding),
@@ -301,7 +301,7 @@ pub fn write_code_block_text<W: Write>(
             None => {
                 write!(
                     writer,
-                    "{}{}\x1b[K{}",
+                    "{} {}\x1b[K{}",
                     style_with_bg.render(),
                     content,
                     style_with_bg.render_reset()
@@ -555,11 +555,11 @@ pub fn write_variable_literal_block<W: Write>(
         .max()
         .unwrap_or(0);
     write_indent(writer, indent)?;
-    write_code_block_bg_line(writer, capabilities, bg, Some(max_width))?;
+    write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))?;
     for line in LinesWithEndings::from(text) {
         write_indent(writer, indent)?;
         write_code_block_text(writer, capabilities, style, bg, line, Some(max_width))?;
     }
     write_indent(writer, indent)?;
-    write_code_block_bg_line(writer, capabilities, bg, Some(max_width))
+    write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))
 }

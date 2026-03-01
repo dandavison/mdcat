@@ -6,9 +6,9 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/141-fenced_code_
 [1m[34mfoo[0m
 [32m───[0m
 
-[48;5;254m   [0m
-[36m[48;5;254mbar[0m
-[48;5;254m   [0m
+[48;5;254m     [0m
+[36m[48;5;254m bar [0m
+[48;5;254m     [0m
 
 [1m[34mbaz[0m
 [32m━━━[0m

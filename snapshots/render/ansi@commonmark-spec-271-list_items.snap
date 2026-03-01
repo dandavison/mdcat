@@ -5,6 +5,6 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/271-list_items.m
 ---
 10. foo
 
-    [48;5;254m   [0m
-    [36m[48;5;254mbar[0m
-    [48;5;254m   [0m
+    [48;5;254m     [0m
+    [36m[48;5;254m bar [0m
+    [48;5;254m     [0m

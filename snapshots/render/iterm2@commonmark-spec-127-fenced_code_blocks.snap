@@ -3,8 +3,8 @@ source: pulldown-cmark-mdcat/tests/render.rs
 expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/127-fenced_code_blocks.md
 ---
-[48;5;254m   [0m
-[36m[48;5;254m   [0m
-[36m[48;5;254m```[0m
-[36m[48;5;254maaa[0m
-[48;5;254m   [0m
+[48;5;254m     [0m
+[36m[48;5;254m     [0m
+[36m[48;5;254m ``` [0m
+[36m[48;5;254m aaa [0m
+[48;5;254m     [0m

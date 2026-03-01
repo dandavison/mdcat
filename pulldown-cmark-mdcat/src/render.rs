@@ -561,7 +561,7 @@ pub fn write_event<'a, W: Write>(
                     writer,
                     &settings.terminal_capabilities,
                     bg,
-                    Some(max_width),
+                    Some(max_width + 2),
                 )?;
                 let highlighter = make_highlighter(&settings.syntax_theme);
                 for line in LinesWithEndings::from(&all_text) {
@@ -588,7 +588,7 @@ pub fn write_event<'a, W: Write>(
                     writer,
                     &settings.terminal_capabilities,
                     bg,
-                    Some(max_width),
+                    Some(max_width + 2),
                 )?;
                 stack.pop().and_data(data).ok()
             } else {
