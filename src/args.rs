@@ -109,15 +109,15 @@ pub struct CommonArgs {
     /// List available syntax highlighting themes and exit.
     #[arg(long = "list-syntax-themes")]
     pub list_syntax_themes: bool,
-    /// Underline pattern for H1 headings (repeated to terminal width).
-    #[arg(long, value_name = "PATTERN")]
-    pub h1: Option<String>,
+    /// Underline pattern for H1 headings (repeated to heading width).
+    #[arg(long, value_name = "PATTERN", default_value = "\u{2501}")]
+    pub h1: String,
     /// Underline pattern for H2 headings.
-    #[arg(long, value_name = "PATTERN")]
-    pub h2: Option<String>,
+    #[arg(long, value_name = "PATTERN", default_value = "\u{2500}")]
+    pub h2: String,
     /// Underline pattern for H3 headings.
-    #[arg(long, value_name = "PATTERN")]
-    pub h3: Option<String>,
+    #[arg(long, value_name = "PATTERN", default_value = "\u{2504}")]
+    pub h3: String,
     /// Underline pattern for H4 headings.
     #[arg(long, value_name = "PATTERN")]
     pub h4: Option<String>,
