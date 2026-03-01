@@ -945,6 +945,7 @@ dependencies = [
 name = "mdcat"
 version = "2.7.1"
 dependencies = [
+ "anstyle",
  "anstyle-query",
  "anyhow",
  "clap",

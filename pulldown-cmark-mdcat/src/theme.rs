@@ -26,7 +26,7 @@ pub struct Theme {
     /// Color for rulers.
     pub(crate) rule_color: Color,
     /// Background color for code blocks.
-    pub(crate) code_block_background: Color,
+    pub code_block_background: Color,
     /// Color for headings
     pub(crate) heading_style: Style,
 }
@@ -41,7 +41,7 @@ impl Default for Theme {
             link_style: Style::new().fg_color(Some(AnsiColor::Blue.into())),
             image_link_style: Style::new().fg_color(Some(AnsiColor::Magenta.into())),
             rule_color: AnsiColor::Green.into(),
-            code_block_background: Ansi256Color(236).into(),
+            code_block_background: Ansi256Color(254).into(),
             heading_style: Style::new().fg_color(Some(AnsiColor::Blue.into())).bold(),
         }
     }

@@ -4,12 +4,12 @@ expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/273-list_items.md
 ---
  1. 
-    [48;5;236m[K[0m
-    [36m[48;5;236mindented code[K[0m
-    [48;5;236m[K[0m
+    [48;5;254m             [0m
+    [36m[48;5;254mindented code[0m
+    [48;5;254m             [0m
 
     paragraph
 
-    [48;5;236m[K[0m
-    [36m[48;5;236mmore code[K[0m
-    [48;5;236m[K[0m
+    [48;5;254m         [0m
+    [36m[48;5;254mmore code[0m
+    [48;5;254m         [0m

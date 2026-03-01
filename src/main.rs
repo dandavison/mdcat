@@ -117,13 +117,33 @@ fn main() {
 
         let exit_code = match Output::new(args.paginate()) {
             Ok(mut output) => {
+                let mut theme = Theme::default();
+                if let Some(ref color_str) = args.code_block_style {
+                    match parse_color(color_str) {
+                        Some(color) => theme.code_block_background = color,
+                        None => {
+                            eprintln!(
+                                "Error: invalid color '{color_str}'. \
+                                 Use a number 0-255 or #rrggbb."
+                            );
+                            std::process::exit(1);
+                        }
+                    }
+                }
+                let code_block_width = match args.code_block_width {
+                    mdcat::args::CodeBlockWidth::Variable => {
+                        pulldown_cmark_mdcat::CodeBlockWidth::Variable
+                    }
+                    mdcat::args::CodeBlockWidth::Full => pulldown_cmark_mdcat::CodeBlockWidth::Full,
+                };
                 let settings = Settings {
                     terminal_capabilities: terminal.capabilities(),
                     terminal_size,
                     syntax_set: &SyntaxSet::load_defaults_newlines(),
                     syntax_theme,
-                    theme: Theme::default(),
+                    theme,
                     heading_rules,
+                    code_block_width,
                 };
                 event!(
                     target: "mdcat::main",
@@ -158,4 +178,18 @@ fn main() {
         event!(target: "mdcat::main", Level::TRACE, "Exiting with final exit code {}", exit_code);
         std::process::exit(exit_code);
     }
+}
+
+fn parse_color(s: &str) -> Option<anstyle::Color> {
+    use anstyle::{Ansi256Color, RgbColor};
+    if let Ok(n) = s.parse::<u8>() {
+        return Some(Ansi256Color(n).into());
+    }
+    let hex = s.strip_prefix('#').unwrap_or(s);
+    if hex.len() == 6 {
+        if let Ok(v) = u32::from_str_radix(hex, 16) {
+            return Some(RgbColor((v >> 16) as u8, (v >> 8) as u8, v as u8).into());
+        }
+    }
+    None
 }

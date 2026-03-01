@@ -9,6 +9,7 @@
 use anstyle::{Ansi256Color, AnsiColor, Color, Effects, RgbColor};
 use std::io::{Result, Write};
 use syntect::highlighting::{FontStyle, Highlighter, Style, Theme};
+use textwrap::core::display_width;
 
 /// Whether to map colours to ANSI or emit truecolor.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -92,14 +93,18 @@ fn solarized_fg(r: u8, g: u8, b: u8) -> Option<Color> {
 ///
 /// Emits foreground colours and font effects (bold, italic, underline).
 /// Syntect background colours are ignored; instead, if `bg` is provided it is
-/// used as the background for all regions, with `\x1b[K` before each newline
-/// to fill the line to the terminal edge.
+/// used as the background for all regions.
+///
+/// When `pad_to` is `Some(n)`, each line is right-padded with background-coloured
+/// spaces to `n` characters. When `None`, `\x1b[K` erases to the terminal edge.
 pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
     writer: &mut W,
     regions: I,
     mode: SyntaxColorMode,
     bg: Option<Color>,
+    pad_to: Option<usize>,
 ) -> Result<()> {
+    let mut line_width: usize = 0;
     for (style, text) in regions {
         let color = fg_color(style.foreground, mode);
         let font = style.font_style;
@@ -119,6 +124,7 @@ pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
             text
         };
         if !content.is_empty() {
+            line_width += display_width(content);
             write!(
                 writer,
                 "{}{}{}",
@@ -128,17 +134,31 @@ pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
             )?;
         }
         if has_newline {
-            if bg.is_some() {
-                // Erase to end of line, filling with the current bg color.
-                let bg_style = anstyle::Style::new().bg_color(bg);
-                write!(
-                    writer,
-                    "{}\x1b[K{}",
-                    bg_style.render(),
-                    bg_style.render_reset()
-                )?;
+            if let Some(bg_color) = bg {
+                let bg_style = anstyle::Style::new().bg_color(Some(bg_color));
+                match pad_to {
+                    Some(width) => {
+                        let padding = width.saturating_sub(line_width);
+                        write!(
+                            writer,
+                            "{}{}{}",
+                            bg_style.render(),
+                            " ".repeat(padding),
+                            bg_style.render_reset()
+                        )?;
+                    }
+                    None => {
+                        write!(
+                            writer,
+                            "{}\x1b[K{}",
+                            bg_style.render(),
+                            bg_style.render_reset()
+                        )?;
+                    }
+                }
             }
             writeln!(writer)?;
+            line_width = 0;
         }
     }
     Ok(())

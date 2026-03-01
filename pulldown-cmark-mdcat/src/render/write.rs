@@ -12,6 +12,7 @@ use anstyle::{Color, Effects, Style};
 use pulldown_cmark::{Alignment, CodeBlockKind, HeadingLevel};
 use syntect::highlighting::HighlightState;
 use syntect::parsing::{ParseState, ScopeStack};
+use syntect::util::LinesWithEndings;
 use textwrap::core::{display_width, Word};
 use textwrap::WordSeparator;
 
@@ -24,7 +25,7 @@ use crate::terminal::osc::{clear_link, set_link_url};
 use crate::terminal::TerminalSize;
 use crate::theme::CombineStyle;
 use crate::Theme;
-use crate::{Environment, Settings};
+use crate::{CodeBlockWidth, Environment, Settings};
 
 pub fn write_indent<W: Write>(writer: &mut W, level: u16) -> Result<()> {
     write!(writer, "{}", " ".repeat(level as usize))
@@ -237,29 +238,45 @@ pub fn write_rule<W: Write>(
 }
 
 /// Write a blank line filled with the code block background color.
+///
+/// When `pad_to` is `Some(n)`, the line is padded to `n` characters with spaces.
+/// When `None`, `\x1b[K` erases to the terminal edge.
 pub fn write_code_block_bg_line<W: Write>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
     bg: Color,
+    pad_to: Option<usize>,
 ) -> std::io::Result<()> {
     match capabilities.style {
         Some(StyleCapability::Ansi) => {
             let style = Style::new().bg_color(Some(bg));
-            // \x1b[K erases to end of line using the current background color.
-            write!(writer, "{}\x1b[K{}", style.render(), style.render_reset())?;
+            match pad_to {
+                Some(width) => write!(
+                    writer,
+                    "{}{}{}",
+                    style.render(),
+                    " ".repeat(width),
+                    style.render_reset()
+                )?,
+                None => write!(writer, "{}\x1b[K{}", style.render(), style.render_reset())?,
+            }
         }
         None => {}
     }
     writeln!(writer)
 }
 
-/// Write styled code block content, filling the line to the terminal edge with bg color.
+/// Write styled code block content with background color.
+///
+/// When `pad_to` is `Some(n)`, content is right-padded with spaces to `n` characters.
+/// When `None`, `\x1b[K` erases to the terminal edge.
 pub fn write_code_block_text<W: Write>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
     style: &Style,
     bg: Color,
     text: &str,
+    pad_to: Option<usize>,
 ) -> std::io::Result<()> {
     let has_newline = text.ends_with('\n');
     let content = if has_newline {
@@ -269,15 +286,28 @@ pub fn write_code_block_text<W: Write>(
     };
     let style_with_bg = style.bg_color(Some(bg));
     match capabilities.style {
-        Some(StyleCapability::Ansi) => {
-            write!(
-                writer,
-                "{}{}\x1b[K{}",
-                style_with_bg.render(),
-                content,
-                style_with_bg.render_reset()
-            )?;
-        }
+        Some(StyleCapability::Ansi) => match pad_to {
+            Some(width) => {
+                let padding = width.saturating_sub(display_width(content));
+                write!(
+                    writer,
+                    "{}{}{}{}",
+                    style_with_bg.render(),
+                    content,
+                    " ".repeat(padding),
+                    style_with_bg.render_reset()
+                )?;
+            }
+            None => {
+                write!(
+                    writer,
+                    "{}{}\x1b[K{}",
+                    style_with_bg.render(),
+                    content,
+                    style_with_bg.render_reset()
+                )?;
+            }
+        },
         None => write!(writer, "{content}")?,
     }
     if has_newline {
@@ -339,14 +369,16 @@ pub fn write_start_code_block<W: Write>(
     style: Style,
     block_kind: CodeBlockKind<'_>,
 ) -> Result<StackedState> {
-    write_indent(writer, indent)?;
-    write_code_block_bg_line(
-        writer,
-        &settings.terminal_capabilities,
-        settings.theme.code_block_background,
-    )?;
-    // And start the indent for the contents of the block
-    write_indent(writer, indent)?;
+    if settings.code_block_width == CodeBlockWidth::Full {
+        write_indent(writer, indent)?;
+        write_code_block_bg_line(
+            writer,
+            &settings.terminal_capabilities,
+            settings.theme.code_block_background,
+            None,
+        )?;
+        write_indent(writer, indent)?;
+    }
 
     match (&settings.terminal_capabilities.style, block_kind) {
         (Some(StyleCapability::Ansi), CodeBlockKind::Fenced(name)) if !name.is_empty() => {
@@ -507,4 +539,27 @@ pub fn write_table<W: Write>(
     }
     // Do nothing when there are no rows in the table, which should be impossible.
     Ok(())
+}
+
+/// Render buffered literal code block text with variable-width background.
+pub fn write_variable_literal_block<W: Write>(
+    writer: &mut W,
+    capabilities: &TerminalCapabilities,
+    style: &Style,
+    bg: Color,
+    indent: u16,
+    text: &str,
+) -> std::io::Result<()> {
+    let max_width = LinesWithEndings::from(text)
+        .map(|l| display_width(l.trim_end_matches('\n')))
+        .max()
+        .unwrap_or(0);
+    write_indent(writer, indent)?;
+    write_code_block_bg_line(writer, capabilities, bg, Some(max_width))?;
+    for line in LinesWithEndings::from(text) {
+        write_indent(writer, indent)?;
+        write_code_block_text(writer, capabilities, style, bg, line, Some(max_width))?;
+    }
+    write_indent(writer, indent)?;
+    write_code_block_bg_line(writer, capabilities, bg, Some(max_width))
 }

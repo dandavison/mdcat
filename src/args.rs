@@ -17,6 +17,16 @@ pub enum PagingMode {
     Never,
 }
 
+/// How code block background width is determined.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum CodeBlockWidth {
+    /// Size background to the widest line in the code block.
+    #[default]
+    Variable,
+    /// Extend background to the terminal edge.
+    Full,
+}
+
 fn after_help() -> &'static str {
     "See 'man 1 mdcat' for more information.
 
@@ -130,6 +140,12 @@ pub struct CommonArgs {
     /// Control paging of output.
     #[arg(long, value_enum, default_value_t = PagingMode::Always)]
     pub paging: PagingMode,
+    /// Background color for code blocks (0-255 or #rrggbb).
+    #[arg(long = "code-block-style", value_name = "COLOR")]
+    pub code_block_style: Option<String>,
+    /// How code block background width is determined.
+    #[arg(long = "code-block-width", value_enum, default_value_t = CodeBlockWidth::Variable)]
+    pub code_block_width: CodeBlockWidth,
 }
 
 /// What resources mdcat may access.

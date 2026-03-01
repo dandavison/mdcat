@@ -159,6 +159,8 @@ pub struct StateData<'a> {
     pub(super) current_line: CurrentLine,
     /// The state of the current table.
     pub(super) current_table: CurrentTable<'a>,
+    /// Buffered code block text for variable-width rendering.
+    pub(super) code_block_lines: Vec<String>,
 }
 
 impl<'a> StateData<'a> {
@@ -214,6 +216,22 @@ impl<'a> StateData<'a> {
         (self, index)
     }
 
+    pub(super) fn push_code_block_line(mut self, line: String) -> Self {
+        self.code_block_lines.push(line);
+        self
+    }
+
+    pub(super) fn take_code_block_lines(self) -> (Self, Vec<String>) {
+        let lines = self.code_block_lines;
+        (
+            StateData {
+                code_block_lines: Vec::new(),
+                ..self
+            },
+            lines,
+        )
+    }
+
     pub(crate) fn take_link_references(self) -> (Self, Vec<LinkReferenceDefinition<'a>>) {
         let links = self.pending_link_definitions;
         (
@@ -234,6 +252,7 @@ impl Default for StateData<'_> {
             next_link: 1,
             current_line: CurrentLine::empty(),
             current_table: CurrentTable::empty(),
+            code_block_lines: Vec::new(),
         }
     }
 }

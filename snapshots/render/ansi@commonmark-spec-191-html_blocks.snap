@@ -7,11 +7,11 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/191-html_blocks.
 [0m
 [32m  [0m[32m<tr>
 [0m
-[48;5;236m[K[0m
-[36m[48;5;236m<td>[K[0m
-[36m[48;5;236m  Hi[K[0m
-[36m[48;5;236m</td>[K[0m
-[48;5;236m[K[0m
+[48;5;254m     [0m
+[36m[48;5;254m<td> [0m
+[36m[48;5;254m  Hi [0m
+[36m[48;5;254m</td>[0m
+[48;5;254m     [0m
 
 [32m  [0m[32m</tr>
 [0m

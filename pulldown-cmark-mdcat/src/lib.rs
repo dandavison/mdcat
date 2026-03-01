@@ -59,6 +59,16 @@ mod theme;
 
 mod render;
 
+/// How code block background width is determined.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CodeBlockWidth {
+    /// Size background to the widest line in the code block.
+    Variable,
+    /// Extend background to the terminal edge.
+    #[default]
+    Full,
+}
+
 /// Underline strings for each heading level, repeated to terminal width.
 ///
 /// An empty string means no underline for that level.
@@ -109,6 +119,8 @@ pub struct Settings<'a> {
     pub theme: Theme,
     /// Underline rules for heading levels.
     pub heading_rules: HeadingRules,
+    /// How code block background width is determined.
+    pub code_block_width: CodeBlockWidth,
 }
 
 /// The environment to render markdown in.
@@ -222,6 +234,7 @@ mod tests {
                 terminal_size: TerminalSize::default(),
                 theme: Theme::default(),
                 heading_rules: HeadingRules::default(),
+                code_block_width: CodeBlockWidth::default(),
             },
         )
     }

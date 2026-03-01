@@ -22,8 +22,8 @@ use url::Url;
 
 use pulldown_cmark_mdcat::resources::*;
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
+use pulldown_cmark_mdcat::{CodeBlockWidth, HeadingRules, Settings};
 use pulldown_cmark_mdcat::{Environment, Theme};
-use pulldown_cmark_mdcat::{HeadingRules, Settings};
 
 static TEST_READ_LIMIT: u64 = 5_242_880;
 
@@ -80,6 +80,7 @@ fn test_render() {
         syntax_set: syntax_set(),
         syntax_theme: syntax_theme(),
         heading_rules: HeadingRules::default(),
+        code_block_width: CodeBlockWidth::default(),
     };
     let ansi_settings = Settings {
         terminal_capabilities: TerminalProgram::Ansi.capabilities(),
@@ -88,6 +89,7 @@ fn test_render() {
         syntax_set: syntax_set(),
         syntax_theme: syntax_theme(),
         heading_rules: HeadingRules::default(),
+        code_block_width: CodeBlockWidth::default(),
     };
     let iterm2_settings = Settings {
         terminal_capabilities: TerminalProgram::ITerm2.capabilities(),
@@ -96,6 +98,7 @@ fn test_render() {
         syntax_set: syntax_set(),
         syntax_theme: syntax_theme(),
         heading_rules: HeadingRules::default(),
+        code_block_width: CodeBlockWidth::default(),
     };
 
     glob!("markdown/**/*.md", |markdown_file| {

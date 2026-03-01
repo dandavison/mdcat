@@ -24,7 +24,7 @@ use url::Url;
 use crate::render::highlighting::make_highlighter;
 use crate::resources::ResourceUrlHandler;
 use crate::theme::CombineStyle;
-use crate::{Environment, Settings};
+use crate::{CodeBlockWidth, Environment, Settings};
 
 mod data;
 mod highlighting;
@@ -425,23 +425,52 @@ pub fn write_event<'a, W: Write>(
 
         // Literal blocks without highlighting
         (Stacked(stack, LiteralBlock(attrs)), Text(text)) => {
-            let LiteralBlockAttrs { indent, style, .. } = attrs;
-            let bg = settings.theme.code_block_background;
-            for line in LinesWithEndings::from(&text) {
-                write_code_block_text(writer, &settings.terminal_capabilities, &style, bg, line)?;
-                if line.ends_with('\n') {
-                    write_indent(writer, indent)?;
+            if settings.code_block_width == CodeBlockWidth::Variable {
+                stack
+                    .current(attrs.into())
+                    .and_data(data.push_code_block_line(text.to_string()))
+                    .ok()
+            } else {
+                let LiteralBlockAttrs { indent, style, .. } = attrs;
+                let bg = settings.theme.code_block_background;
+                for line in LinesWithEndings::from(&text) {
+                    write_code_block_text(
+                        writer,
+                        &settings.terminal_capabilities,
+                        &style,
+                        bg,
+                        line,
+                        None,
+                    )?;
+                    if line.ends_with('\n') {
+                        write_indent(writer, indent)?;
+                    }
                 }
+                stack.current(attrs.into()).and_data(data).ok()
             }
-            stack.current(attrs.into()).and_data(data).ok()
         }
-        (Stacked(stack, LiteralBlock(_)), End(TagEnd::CodeBlock)) => {
-            write_code_block_bg_line(
-                writer,
-                &settings.terminal_capabilities,
-                settings.theme.code_block_background,
-            )?;
-            stack.pop().and_data(data).ok()
+        (Stacked(stack, LiteralBlock(attrs)), End(TagEnd::CodeBlock)) => {
+            if settings.code_block_width == CodeBlockWidth::Variable {
+                let (data, lines) = data.take_code_block_lines();
+                let all_text = lines.join("");
+                write_variable_literal_block(
+                    writer,
+                    &settings.terminal_capabilities,
+                    &attrs.style,
+                    settings.theme.code_block_background,
+                    attrs.indent,
+                    &all_text,
+                )?;
+                stack.pop().and_data(data).ok()
+            } else {
+                write_code_block_bg_line(
+                    writer,
+                    &settings.terminal_capabilities,
+                    settings.theme.code_block_background,
+                    None,
+                )?;
+                stack.pop().and_data(data).ok()
+            }
         }
         // HTML and extra text in a literal block, i.e HTML in an HTML block
         (Stacked(stack, HtmlBlock(attrs)), Text(text)) => {
@@ -486,32 +515,91 @@ pub fn write_event<'a, W: Write>(
 
         // Highlighted code blocks
         (Stacked(stack, HighlightBlock(mut attrs)), Text(text)) => {
-            let highlighter = make_highlighter(&settings.syntax_theme);
-            let bg = Some(settings.theme.code_block_background);
-            for line in LinesWithEndings::from(&text) {
-                let ops = attrs
-                    .parse_state
-                    .parse_line(line, settings.syntax_set)
-                    .expect("syntect parsing shouldn't fail in mdcat");
-                highlighting::write_highlighted(
-                    writer,
-                    HighlightIterator::new(&mut attrs.highlight_state, &ops, line, &highlighter),
-                    attrs.color_mode,
-                    bg,
-                )?;
-                if text.ends_with('\n') {
-                    write_indent(writer, attrs.indent)?;
+            if settings.code_block_width == CodeBlockWidth::Variable {
+                stack
+                    .current(attrs.into())
+                    .and_data(data.push_code_block_line(text.to_string()))
+                    .ok()
+            } else {
+                let highlighter = make_highlighter(&settings.syntax_theme);
+                let bg = Some(settings.theme.code_block_background);
+                for line in LinesWithEndings::from(&text) {
+                    let ops = attrs
+                        .parse_state
+                        .parse_line(line, settings.syntax_set)
+                        .expect("syntect parsing shouldn't fail in mdcat");
+                    highlighting::write_highlighted(
+                        writer,
+                        HighlightIterator::new(
+                            &mut attrs.highlight_state,
+                            &ops,
+                            line,
+                            &highlighter,
+                        ),
+                        attrs.color_mode,
+                        bg,
+                        None,
+                    )?;
+                    if text.ends_with('\n') {
+                        write_indent(writer, attrs.indent)?;
+                    }
                 }
+                stack.current(attrs.into()).and_data(data).ok()
             }
-            stack.current(attrs.into()).and_data(data).ok()
         }
-        (Stacked(stack, HighlightBlock(_)), End(TagEnd::CodeBlock)) => {
-            write_code_block_bg_line(
-                writer,
-                &settings.terminal_capabilities,
-                settings.theme.code_block_background,
-            )?;
-            stack.pop().and_data(data).ok()
+        (Stacked(stack, HighlightBlock(mut attrs)), End(TagEnd::CodeBlock)) => {
+            if settings.code_block_width == CodeBlockWidth::Variable {
+                let (data, lines) = data.take_code_block_lines();
+                let all_text = lines.join("");
+                let bg = settings.theme.code_block_background;
+                let max_width = LinesWithEndings::from(&all_text)
+                    .map(|l| display_width(l.trim_end_matches('\n')))
+                    .max()
+                    .unwrap_or(0);
+                write_indent(writer, attrs.indent)?;
+                write_code_block_bg_line(
+                    writer,
+                    &settings.terminal_capabilities,
+                    bg,
+                    Some(max_width),
+                )?;
+                let highlighter = make_highlighter(&settings.syntax_theme);
+                for line in LinesWithEndings::from(&all_text) {
+                    write_indent(writer, attrs.indent)?;
+                    let ops = attrs
+                        .parse_state
+                        .parse_line(line, settings.syntax_set)
+                        .expect("syntect parsing shouldn't fail in mdcat");
+                    highlighting::write_highlighted(
+                        writer,
+                        HighlightIterator::new(
+                            &mut attrs.highlight_state,
+                            &ops,
+                            line,
+                            &highlighter,
+                        ),
+                        attrs.color_mode,
+                        Some(bg),
+                        Some(max_width),
+                    )?;
+                }
+                write_indent(writer, attrs.indent)?;
+                write_code_block_bg_line(
+                    writer,
+                    &settings.terminal_capabilities,
+                    bg,
+                    Some(max_width),
+                )?;
+                stack.pop().and_data(data).ok()
+            } else {
+                write_code_block_bg_line(
+                    writer,
+                    &settings.terminal_capabilities,
+                    settings.theme.code_block_background,
+                    None,
+                )?;
+                stack.pop().and_data(data).ok()
+            }
         }
 
         // Inline markup
