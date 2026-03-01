@@ -426,8 +426,9 @@ pub fn write_event<'a, W: Write>(
         // Literal blocks without highlighting
         (Stacked(stack, LiteralBlock(attrs)), Text(text)) => {
             let LiteralBlockAttrs { indent, style, .. } = attrs;
+            let bg = settings.theme.code_block_background;
             for line in LinesWithEndings::from(&text) {
-                write_styled(writer, &settings.terminal_capabilities, &style, line)?;
+                write_code_block_text(writer, &settings.terminal_capabilities, &style, bg, line)?;
                 if line.ends_with('\n') {
                     write_indent(writer, indent)?;
                 }
@@ -435,11 +436,10 @@ pub fn write_event<'a, W: Write>(
             stack.current(attrs.into()).and_data(data).ok()
         }
         (Stacked(stack, LiteralBlock(_)), End(TagEnd::CodeBlock)) => {
-            write_code_block_border(
+            write_code_block_bg_line(
                 writer,
-                &settings.theme,
                 &settings.terminal_capabilities,
-                &settings.terminal_size,
+                settings.theme.code_block_background,
             )?;
             stack.pop().and_data(data).ok()
         }
@@ -487,6 +487,7 @@ pub fn write_event<'a, W: Write>(
         // Highlighted code blocks
         (Stacked(stack, HighlightBlock(mut attrs)), Text(text)) => {
             let highlighter = make_highlighter(&settings.syntax_theme);
+            let bg = Some(settings.theme.code_block_background);
             for line in LinesWithEndings::from(&text) {
                 let ops = attrs
                     .parse_state
@@ -496,6 +497,7 @@ pub fn write_event<'a, W: Write>(
                     writer,
                     HighlightIterator::new(&mut attrs.highlight_state, &ops, line, &highlighter),
                     attrs.color_mode,
+                    bg,
                 )?;
                 if text.ends_with('\n') {
                     write_indent(writer, attrs.indent)?;
@@ -504,11 +506,10 @@ pub fn write_event<'a, W: Write>(
             stack.current(attrs.into()).and_data(data).ok()
         }
         (Stacked(stack, HighlightBlock(_)), End(TagEnd::CodeBlock)) => {
-            write_code_block_border(
+            write_code_block_bg_line(
                 writer,
-                &settings.theme,
                 &settings.terminal_capabilities,
-                &settings.terminal_size,
+                settings.theme.code_block_background,
             )?;
             stack.pop().and_data(data).ok()
         }

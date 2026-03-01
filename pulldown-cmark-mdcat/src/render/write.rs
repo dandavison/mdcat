@@ -8,7 +8,7 @@ use std::cmp::{max, min};
 use std::io::{Result, Write};
 use std::iter::zip;
 
-use anstyle::{Effects, Style};
+use anstyle::{Color, Effects, Style};
 use pulldown_cmark::{Alignment, CodeBlockKind, HeadingLevel};
 use syntect::highlighting::HighlightState;
 use syntect::parsing::{ParseState, ScopeStack};
@@ -236,20 +236,54 @@ pub fn write_rule<W: Write>(
     )
 }
 
-pub fn write_code_block_border<W: Write>(
+/// Write a blank line filled with the code block background color.
+pub fn write_code_block_bg_line<W: Write>(
     writer: &mut W,
-    theme: &Theme,
     capabilities: &TerminalCapabilities,
-    terminal_size: &TerminalSize,
+    bg: Color,
 ) -> std::io::Result<()> {
-    let separator = "\u{2500}".repeat(terminal_size.columns.min(20) as usize);
-    write_styled(
-        writer,
-        capabilities,
-        &Style::new().fg_color(Some(theme.code_block_border_color)),
-        separator,
-    )?;
+    match capabilities.style {
+        Some(StyleCapability::Ansi) => {
+            let style = Style::new().bg_color(Some(bg));
+            // \x1b[K erases to end of line using the current background color.
+            write!(writer, "{}\x1b[K{}", style.render(), style.render_reset())?;
+        }
+        None => {}
+    }
     writeln!(writer)
+}
+
+/// Write styled code block content, filling the line to the terminal edge with bg color.
+pub fn write_code_block_text<W: Write>(
+    writer: &mut W,
+    capabilities: &TerminalCapabilities,
+    style: &Style,
+    bg: Color,
+    text: &str,
+) -> std::io::Result<()> {
+    let has_newline = text.ends_with('\n');
+    let content = if has_newline {
+        &text[..text.len() - 1]
+    } else {
+        text
+    };
+    let style_with_bg = style.bg_color(Some(bg));
+    match capabilities.style {
+        Some(StyleCapability::Ansi) => {
+            write!(
+                writer,
+                "{}{}\x1b[K{}",
+                style_with_bg.render(),
+                content,
+                style_with_bg.render_reset()
+            )?;
+        }
+        None => write!(writer, "{content}")?,
+    }
+    if has_newline {
+        writeln!(writer)?;
+    }
+    Ok(())
 }
 
 pub fn write_link_refs<W: Write>(
@@ -306,11 +340,10 @@ pub fn write_start_code_block<W: Write>(
     block_kind: CodeBlockKind<'_>,
 ) -> Result<StackedState> {
     write_indent(writer, indent)?;
-    write_code_block_border(
+    write_code_block_bg_line(
         writer,
-        &settings.theme,
         &settings.terminal_capabilities,
-        &settings.terminal_size,
+        settings.theme.code_block_background,
     )?;
     // And start the indent for the contents of the block
     write_indent(writer, indent)?;

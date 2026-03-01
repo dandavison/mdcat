@@ -5,10 +5,10 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/318-lists.md
 ---
 • a
 • 
-  [32m────────────────────[0m
-  [36mb
-[0m  [36m
-[0m  [36m
-[0m  [32m────────────────────[0m
+  [48;5;236m[K[0m
+  [36m[48;5;236mb[K[0m
+  [36m[48;5;236m[K[0m
+  [36m[48;5;236m[K[0m
+  [48;5;236m[K[0m
 
 • c

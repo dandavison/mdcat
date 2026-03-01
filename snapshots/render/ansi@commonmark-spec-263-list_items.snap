@@ -5,9 +5,9 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/263-list_items.m
 ---
  1. foo
 
-    [32m────────────────────[0m
-    [36mbar
-[0m    [32m────────────────────[0m
+    [48;5;236m[K[0m
+    [36m[48;5;236mbar[K[0m
+    [48;5;236m[K[0m
 
     baz
 

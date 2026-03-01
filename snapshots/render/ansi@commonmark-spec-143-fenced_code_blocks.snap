@@ -3,8 +3,8 @@ source: pulldown-cmark-mdcat/tests/render.rs
 expression: "render_to_string(markdown_file, &ansi_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/143-fenced_code_blocks.md
 ---
-[32m────────────────────[0m
-[36mdef foo(x)
-[0m[36m  return 3
-[0m[36mend
-[0m[32m────────────────────[0m
+[48;5;236m[K[0m
+[36m[48;5;236mdef foo(x)[K[0m
+[36m[48;5;236m  return 3[K[0m
+[36m[48;5;236mend[K[0m
+[48;5;236m[K[0m

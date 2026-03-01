@@ -3,6 +3,6 @@ source: pulldown-cmark-mdcat/tests/render.rs
 expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/001-tabs.md
 ---
-[32m────────────────────[0m
-[36mfoo	baz		bim
-[0m[32m────────────────────[0m
+[48;5;236m[K[0m
+[36m[48;5;236mfoo	baz		bim[K[0m
+[48;5;236m[K[0m

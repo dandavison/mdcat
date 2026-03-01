@@ -91,12 +91,14 @@ fn solarized_fg(r: u8, g: u8, b: u8) -> Option<Color> {
 /// Write highlighted regions to `writer`.
 ///
 /// Emits foreground colours and font effects (bold, italic, underline).
-/// Background colours are deliberately ignored so the terminal's own
-/// background shows through.
+/// Syntect background colours are ignored; instead, if `bg` is provided it is
+/// used as the background for all regions, with `\x1b[K` before each newline
+/// to fill the line to the terminal edge.
 pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
     writer: &mut W,
     regions: I,
     mode: SyntaxColorMode,
+    bg: Option<Color>,
 ) -> Result<()> {
     for (style, text) in regions {
         let color = fg_color(style.foreground, mode);
@@ -105,14 +107,39 @@ pub fn write_highlighted<'a, W: Write, I: Iterator<Item = (Style, &'a str)>>(
             .set(Effects::BOLD, font.contains(FontStyle::BOLD))
             .set(Effects::ITALIC, font.contains(FontStyle::ITALIC))
             .set(Effects::UNDERLINE, font.contains(FontStyle::UNDERLINE));
-        let ansi_style = anstyle::Style::new().fg_color(color).effects(effects);
-        write!(
-            writer,
-            "{}{}{}",
-            ansi_style.render(),
-            text,
-            ansi_style.render_reset()
-        )?;
+        let ansi_style = anstyle::Style::new()
+            .fg_color(color)
+            .bg_color(bg)
+            .effects(effects);
+
+        let has_newline = text.ends_with('\n');
+        let content = if has_newline {
+            &text[..text.len() - 1]
+        } else {
+            text
+        };
+        if !content.is_empty() {
+            write!(
+                writer,
+                "{}{}{}",
+                ansi_style.render(),
+                content,
+                ansi_style.render_reset()
+            )?;
+        }
+        if has_newline {
+            if bg.is_some() {
+                // Erase to end of line, filling with the current bg color.
+                let bg_style = anstyle::Style::new().bg_color(bg);
+                write!(
+                    writer,
+                    "{}\x1b[K{}",
+                    bg_style.render(),
+                    bg_style.render_reset()
+                )?;
+            }
+            writeln!(writer)?;
+        }
     }
     Ok(())
 }

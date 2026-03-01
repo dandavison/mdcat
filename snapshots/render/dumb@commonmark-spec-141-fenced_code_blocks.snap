@@ -6,9 +6,9 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/141-fenced_code_
 foo
 ───
 
-────────────────────
+
 bar
-────────────────────
+
 
 baz
 ━━━

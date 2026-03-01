@@ -5,8 +5,8 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/290-list_items.m
 ---
  1. A paragraph with two lines.
 
-    [32m────────────────────[0m
-    [36mindented code
-[0m    [32m────────────────────[0m
+    [48;5;236m[K[0m
+    [36m[48;5;236mindented code[K[0m
+    [48;5;236m[K[0m
 
         [3mA block quote.[0m
