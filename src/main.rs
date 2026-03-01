@@ -101,10 +101,10 @@ fn main() {
         };
 
         let mut heading_rules = HeadingRules::default();
-        heading_rules.set(HeadingLevel::H1, args.h1.clone());
-        heading_rules.set(HeadingLevel::H2, args.h2.clone());
-        heading_rules.set(HeadingLevel::H3, args.h3.clone());
         for (level, opt) in [
+            (HeadingLevel::H1, &args.h1),
+            (HeadingLevel::H2, &args.h2),
+            (HeadingLevel::H3, &args.h3),
             (HeadingLevel::H4, &args.h4),
             (HeadingLevel::H5, &args.h5),
             (HeadingLevel::H6, &args.h6),
