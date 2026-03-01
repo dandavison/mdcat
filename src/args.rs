@@ -31,9 +31,7 @@ fn after_help() -> &'static str {
     "See 'man 1 mdcat' for more information.
 
 mdcat can be installed as or linked to mdless,
-for automatic pagination.
-
-Report issues to <https://github.com/swsnr/mdcat>."
+for automatic pagination."
 }
 
 fn long_version() -> &'static str {

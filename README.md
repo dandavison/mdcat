@@ -1,9 +1,8 @@
-> [!IMPORTANT]
-> No longer maintained.  If you wish to take over, send a mail to <sebastian@swsnr.de>.
+This is a fork of Sebastian Wiesner's archived project [swsnr/mdcat](https://github.com/swsnr/mdcat).
 
 # mdcat
 
-Fancy `cat` for Markdown (that is, [CommonMark][]):
+`cat` for Markdown.
 
 ```
 $ mdcat sample.md
@@ -67,13 +66,6 @@ Not supported:
 
 Try `mdcat --help` or read the [mdcat(1)](./mdcat.1.adoc) manpage.
 
-## Installation
-
-* [Release binaries](https://github.com/swsnr/mdcat/releases/) built on Github Actions.
-  - These binaries are build from Git source on Github actions; you find provenance attestations at <https://github.com/swsnr/mdcat/attestations>.
-* 3rd party packages at [Repology](https://repology.org/project/mdcat/versions)
-* You can also build `mdcat` manually with `cargo install mdcat` (see below for details).
-
 `mdcat` can be linked or copied to `mdless`; if invoked as `mdless` it automatically uses pagination.
 
 ## Building
@@ -117,12 +109,7 @@ Run `mdcat` with `$MDCAT_LOG=trace` for complete tracing information, or with `$
 
 ## License
 
-Copyright Sebastian Wiesner <sebastian@swsnr.de>
+Copyright Sebastian Wiesner and contributors.
 
-Binaries are subject to the terms of the Mozilla Public
-License, v. 2.0, see [LICENSE](LICENSE).
-
-Most of the source is subject to the terms of the Mozilla Public
-License, v. 2.0, see [LICENSE](LICENSE), unless otherwise noted;
-some files are subject to the terms of the Apache 2.0 license,
-see <http://www.apache.org/licenses/LICENSE-2.0>
+This project is licensed under the Mozilla Public License 2.0 — see [LICENSE](LICENSE).
+Some files are licensed under Apache 2.0 — see individual file headers.
