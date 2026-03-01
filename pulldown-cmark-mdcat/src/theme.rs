@@ -37,7 +37,7 @@ impl Default for Theme {
         Self {
             html_block_style: Style::new().fg_color(Some(AnsiColor::Green.into())),
             inline_html_style: Style::new().fg_color(Some(AnsiColor::Green.into())),
-            code_style: Style::new().fg_color(Some(AnsiColor::Yellow.into())),
+            code_style: Style::new().fg_color(Some(AnsiColor::Cyan.into())),
             link_style: Style::new().fg_color(Some(AnsiColor::Blue.into())),
             image_link_style: Style::new().fg_color(Some(AnsiColor::Magenta.into())),
             rule_color: AnsiColor::Green.into(),

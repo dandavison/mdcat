@@ -1,6 +1,5 @@
 ---
 source: pulldown-cmark-mdcat/tests/render.rs
-assertion_line: 124
 expression: "render_to_string(markdown_file, &iterm2_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/321-lists.md
 ---
@@ -8,7 +7,7 @@ input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/321-lists.md
       [3mb[0m
 
   [32m────────────────────[0m
-  [33mc
+  [36mc
 [0m  [32m────────────────────[0m
 
 • d

@@ -1,11 +1,10 @@
 ---
 source: pulldown-cmark-mdcat/tests/render.rs
-assertion_line: 123
 expression: "render_to_string(markdown_file, &ansi_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/257-list_items.md
 ---
 • one
 
 [32m────────────────────[0m
-[33m two
+[36m two
 [0m[32m────────────────────[0m
