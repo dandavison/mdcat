@@ -41,7 +41,7 @@ use std::io::{Error, ErrorKind, Result, Write};
 use std::path::Path;
 
 use gethostname::gethostname;
-use pulldown_cmark::{Event, HeadingLevel};
+use pulldown_cmark::{CowStr, Event, HeadingLevel};
 use syntect::highlighting::Theme as SyntectTheme;
 use syntect::parsing::SyntaxSet;
 use tracing::instrument;
@@ -121,6 +121,8 @@ pub struct Settings<'a> {
     pub heading_rules: HeadingRules,
     /// How code block background width is determined.
     pub code_block_width: CodeBlockWidth,
+    /// Number of spaces to replace each tab character with (0 = no expansion).
+    pub tab_width: u8,
 }
 
 /// The environment to render markdown in.
@@ -169,6 +171,23 @@ impl Environment {
     }
 }
 
+fn expand_tabs<'a>(text: CowStr<'a>, tab_width: u8) -> CowStr<'a> {
+    if !text.contains('\t') {
+        return text;
+    }
+    text.replace('\t', &" ".repeat(tab_width as usize)).into()
+}
+
+fn expand_event_tabs(event: Event<'_>, tab_width: u8) -> Event<'_> {
+    match event {
+        Event::Text(t) => Event::Text(expand_tabs(t, tab_width)),
+        Event::Code(t) => Event::Code(expand_tabs(t, tab_width)),
+        Event::Html(t) => Event::Html(expand_tabs(t, tab_width)),
+        Event::InlineHtml(t) => Event::InlineHtml(expand_tabs(t, tab_width)),
+        other => other,
+    }
+}
+
 /// Write markdown to a TTY.
 ///
 /// Iterate over Markdown AST `events`, format each event for TTY output and
@@ -183,13 +202,15 @@ pub fn push_tty<'a, 'e, W, I>(
     environment: &Environment,
     resource_handler: &dyn ResourceUrlHandler,
     writer: &'a mut W,
-    mut events: I,
+    events: I,
 ) -> Result<()>
 where
     I: Iterator<Item = Event<'e>>,
     W: Write,
 {
     use render::*;
+    let tab_width = settings.tab_width;
+    let mut events = events.map(|e| expand_event_tabs(e, tab_width));
     let StateAndData(final_state, final_data) = events.try_fold(
         StateAndData(State::default(), StateData::default()),
         |StateAndData(state, data), event| {
@@ -235,6 +256,7 @@ mod tests {
                 theme: Theme::default(),
                 heading_rules: HeadingRules::default(),
                 code_block_width: CodeBlockWidth::default(),
+                tab_width: 8,
             },
         )
     }

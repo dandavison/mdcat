@@ -146,6 +146,9 @@ pub struct CommonArgs {
     /// How code block background width is determined.
     #[arg(long = "code-block-width", value_enum, default_value_t = CodeBlockWidth::Variable)]
     pub code_block_width: CodeBlockWidth,
+    /// Number of spaces per tab character.
+    #[arg(long = "tabs", value_name = "N", default_value_t = 8)]
+    pub tabs: u8,
 }
 
 /// What resources mdcat may access.

@@ -4,6 +4,6 @@ expression: "render_to_string(markdown_file, &ansi_settings)"
 input_file: pulldown-cmark-mdcat/tests/markdown/commonmark-spec/003-tabs.md
 ---
 [48;5;254m[K[0m
-[36m[48;5;254m a	a[K[0m
-[36m[48;5;254m ὐ	a[K[0m
+[36m[48;5;254m a        a[K[0m
+[36m[48;5;254m ὐ        a[K[0m
 [48;5;254m[K[0m

@@ -143,6 +143,7 @@ fn main() {
                     theme,
                     heading_rules,
                     code_block_width,
+                    tab_width: args.tabs,
                 };
                 event!(
                     target: "mdcat::main",

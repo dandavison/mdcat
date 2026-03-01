@@ -41,6 +41,7 @@ fn lines_are_below_column_width_of_terminal() {
             syntax_theme: syntect::highlighting::Theme::default(),
             heading_rules: pulldown_cmark_mdcat::HeadingRules::default(),
             code_block_width: pulldown_cmark_mdcat::CodeBlockWidth::default(),
+            tab_width: 8,
         };
         let rendered = render_to_string(markdown, &settings);
         for line in rendered.lines() {
