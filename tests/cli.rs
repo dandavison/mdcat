@@ -25,6 +25,18 @@ mod cli {
         cargo_mdcat().args(args).output().unwrap()
     }
 
+    fn render_markdown(markdown: &str) -> String {
+        let mut child = cargo_mdcat()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        write!(child.stdin.take().unwrap(), "{markdown}").unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success(), "non-zero exit code");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
     #[test]
     fn show_help() {
         let output = run_cargo_mdcat(["--help"]);
@@ -78,6 +90,14 @@ mod cli {
             "Stderr: {stderr}",
         );
         assert!(output.stdout.is_empty());
+    }
+
+    #[test]
+    fn yaml_frontmatter_is_not_rendered() {
+        similar_asserts::assert_eq!(
+            render_markdown("---\ntitle: Metadata\n---\n\n# Hello\n\nWorld\n"),
+            render_markdown("# Hello\n\nWorld\n")
+        );
     }
 
     #[test]
