@@ -41,7 +41,9 @@ use std::io::{Error, ErrorKind, Result, Write};
 use std::path::Path;
 
 use gethostname::gethostname;
-use pulldown_cmark::{CowStr, Event, HeadingLevel};
+use pulldown_cmark::{
+    CodeBlockKind, CowStr, Event, HeadingLevel, MetadataBlockKind, Tag, TagEnd,
+};
 use syntect::highlighting::Theme as SyntectTheme;
 use syntect::parsing::SyntaxSet;
 use tracing::instrument;
@@ -178,6 +180,20 @@ fn expand_tabs<'a>(text: CowStr<'a>, tab_width: u8) -> CowStr<'a> {
     text.replace('\t', &" ".repeat(tab_width as usize)).into()
 }
 
+fn metadata_block_as_code_block(event: Event<'_>) -> Event<'_> {
+    match event {
+        Event::Start(Tag::MetadataBlock(kind)) => {
+            let language = match kind {
+                MetadataBlockKind::YamlStyle => "yaml",
+                MetadataBlockKind::PlusesStyle => "toml",
+            };
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language.into())))
+        }
+        Event::End(TagEnd::MetadataBlock(_)) => Event::End(TagEnd::CodeBlock),
+        other => other,
+    }
+}
+
 fn expand_event_tabs(event: Event<'_>, tab_width: u8) -> Event<'_> {
     match event {
         Event::Text(t) => Event::Text(expand_tabs(t, tab_width)),
@@ -196,6 +212,8 @@ fn expand_event_tabs(event: Event<'_>, tab_width: u8) -> Event<'_> {
 ///
 /// `push_tty` tries to limit output to the given number of TTY `columns` but
 /// does not guarantee that output stays within the column limit.
+///
+/// Metadata blocks, i.e. frontmatter, are rendered as code blocks.
 #[instrument(level = "debug", skip_all, fields(environment.hostname = environment.hostname.as_str(), environment.base_url = &environment.base_url.as_str()))]
 pub fn push_tty<'a, 'e, W, I>(
     settings: &Settings,
@@ -210,7 +228,9 @@ where
 {
     use render::*;
     let tab_width = settings.tab_width;
-    let mut events = events.map(|e| expand_event_tabs(e, tab_width));
+    let mut events = events
+        .map(metadata_block_as_code_block)
+        .map(|e| expand_event_tabs(e, tab_width));
     let StateAndData(final_state, final_data) = events.try_fold(
         StateAndData(State::default(), StateData::default()),
         |StateAndData(state, data), event| {

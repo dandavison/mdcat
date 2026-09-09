@@ -93,10 +93,10 @@ mod cli {
     }
 
     #[test]
-    fn yaml_frontmatter_is_not_rendered() {
+    fn yaml_frontmatter_is_rendered_as_a_code_block() {
         similar_asserts::assert_eq!(
             render_markdown("---\ntitle: Metadata\n---\n\n# Hello\n\nWorld\n"),
-            render_markdown("# Hello\n\nWorld\n")
+            render_markdown("```yaml\ntitle: Metadata\n```\n\n# Hello\n\nWorld\n")
         );
     }
 
