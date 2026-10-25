@@ -97,6 +97,8 @@ pub struct CurrentTable<'a> {
     pub(super) current_row: TableRow<'a>,
     /// Alignments of columns.
     pub(super) alignments: Vec<Alignment>,
+    /// Indent of the table.
+    pub(super) indent: u16,
 }
 
 impl<'a> CurrentTable<'a> {
@@ -107,6 +109,16 @@ impl<'a> CurrentTable<'a> {
             rows: Vec::new(),
             current_row: TableRow::empty(),
             alignments: Vec::new(),
+            indent: 0,
+        }
+    }
+
+    /// A new empty table with the given column alignments and indent.
+    pub(super) fn start(alignments: Vec<Alignment>, indent: u16) -> Self {
+        Self {
+            alignments,
+            indent,
+            ..Self::empty()
         }
     }
 

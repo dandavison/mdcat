@@ -474,8 +474,10 @@ fn calculate_column_widths(table: &CurrentTable) -> Option<Vec<usize>> {
 fn write_table_rule<W: Write>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
+    indent: u16,
     length: u16,
 ) -> Result<()> {
+    write_indent(writer, indent)?;
     let rule = "\u{2500}".repeat(length.into());
     write_styled(writer, capabilities, &Style::new(), rule)?;
     writeln!(writer)
@@ -497,6 +499,7 @@ pub fn write_table<W: Write>(
     terminal_size: &TerminalSize,
     table: CurrentTable,
 ) -> Result<()> {
+    let indent = table.indent;
     if let Some(widths) = calculate_column_widths(&table) {
         // Calculate length of the table rule.
         let total_width: usize = widths.iter().sum();
@@ -505,12 +508,13 @@ pub fn write_table<W: Write>(
             (total_width + 2 * widths.len())
                 .try_into()
                 .unwrap_or(u16::MAX),
-            terminal_size.columns,
+            terminal_size.columns.saturating_sub(indent),
         );
-        write_table_rule(writer, capabilities, rule_length)?;
+        write_table_rule(writer, capabilities, indent, rule_length)?;
 
         // Write the table head in bold if any.
         if let Some(head) = table.head {
+            write_indent(writer, indent)?;
             for ((cell, &width), &alignment) in zip(zip(head.cells, &widths), &table.alignments) {
                 write_styled(
                     writer,
@@ -520,11 +524,12 @@ pub fn write_table<W: Write>(
                 )?;
             }
             writeln!(writer)?;
-            write_table_rule(writer, capabilities, rule_length)?;
+            write_table_rule(writer, capabilities, indent, rule_length)?;
         }
 
         // Write table body.
         for row in table.rows {
+            write_indent(writer, indent)?;
             for ((cell, &width), &alignment) in zip(zip(row.cells, &widths), &table.alignments) {
                 write_styled(
                     writer,
@@ -535,7 +540,7 @@ pub fn write_table<W: Write>(
             }
             writeln!(writer)?;
         }
-        write_table_rule(writer, capabilities, rule_length)?;
+        write_table_rule(writer, capabilities, indent, rule_length)?;
     }
     // Do nothing when there are no rows in the table, which should be impossible.
     Ok(())

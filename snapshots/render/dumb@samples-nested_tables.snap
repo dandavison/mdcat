@@ -1,0 +1,26 @@
+---
+source: pulldown-cmark-mdcat/tests/render.rs
+expression: "render_to_string(markdown_file, &dumb_settings)"
+input_file: pulldown-cmark-mdcat/tests/markdown/samples/nested_tables.md
+---
+Table in a list item:
+
+• item
+
+  ──────
+   a  b 
+  ──────
+   1  2 
+  ──────
+
+• next item
+
+Table in a block quote:
+
+    quote
+
+    ──────
+     a  b 
+    ──────
+     1  2 
+    ──────

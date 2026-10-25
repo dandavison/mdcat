@@ -163,12 +163,8 @@ pub fn write_event<'a, W: Write>(
             if attrs.margin_before != NoMargin {
                 writeln!(writer)?;
             }
-            let current_table = CurrentTable {
-                alignments,
-                ..data.current_table
-            };
             let data = StateData {
-                current_table,
+                current_table: CurrentTable::start(alignments, 0),
                 ..data
             };
             State::stack_onto(TopLevelAttrs::margin_before())
@@ -213,6 +209,20 @@ pub fn write_event<'a, W: Write>(
             stack
                 .push(attrs.clone().with_margin_before().into())
                 .current(attrs.without_margin_before().block_quote().into())
+                .and_data(data)
+                .ok()
+        }
+        (Stacked(stack, StyledBlock(attrs)), Start(Table(alignments))) => {
+            if attrs.margin_before != NoMargin {
+                writeln!(writer)?;
+            }
+            let data = StateData {
+                current_table: CurrentTable::start(alignments, attrs.indent),
+                ..data
+            };
+            stack
+                .push(attrs.with_margin_before().into())
+                .current(TableBlock)
                 .and_data(data)
                 .ok()
         }
@@ -347,6 +357,18 @@ pub fn write_event<'a, W: Write>(
             stack
                 .push(Inline(ListItem(kind, ItemBlock), attrs))
                 .current(write_start_code_block(writer, settings, indent, style, ck)?)
+                .and_data(data)
+                .ok()
+        }
+        (Stacked(stack, Inline(ListItem(kind, _), attrs)), Start(Table(alignments))) => {
+            writeln!(writer)?;
+            let data = StateData {
+                current_table: CurrentTable::start(alignments, attrs.indent),
+                ..data
+            };
+            stack
+                .push(Inline(ListItem(kind, ItemBlock), attrs))
+                .current(TableBlock)
                 .and_data(data)
                 .ok()
         }
