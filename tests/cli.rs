@@ -127,4 +127,113 @@ mod cli {
         similar_asserts::assert_eq!(String::from_utf8_lossy(&stderr), "");
         assert_eq!(exit_code.code().unwrap(), 0);
     }
+
+    #[test]
+    fn osc1717_emits_source_line_metadata() {
+        let markdown = "\
+# Heading
+
+Paragraph line.
+
+```rust
+fn a() {}
+fn b() {}
+```
+
+| A | B |
+|---|---|
+| 1 | 2 |
+";
+        let mut child = cargo_mdcat()
+            .args(["--paging=never", "--ansi", "--file-name", "docs/notes.md"])
+            .env("OSC1717", "V1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        write!(child.stdin.take().unwrap(), "{markdown}").unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "mdcat failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let lines: Vec<&str> = stdout.lines().collect();
+
+        assert_eq!(
+            lines.first().copied(),
+            Some("\x1b]1717;1\x1b\\"),
+            "expected OSC 1717 handshake on first line:\n{stdout:?}"
+        );
+
+        let heading_lines: Vec<&&str> = lines
+            .iter()
+            .filter(|l| l.starts_with("\x1b]1717;1;c;1;;docs/notes.md\x1b\\"))
+            .collect();
+        assert_eq!(
+            heading_lines.len(),
+            2,
+            "heading and its underline should both carry line 1:\n{stdout:?}"
+        );
+        assert!(heading_lines[0].contains("Heading"));
+        assert!(heading_lines[1].contains('═'));
+
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("\x1b]1717;1;c;3;;docs/notes.md\x1b\\")
+                    && l.contains("Paragraph line.")),
+            "paragraph should carry line 3:\n{stdout:?}"
+        );
+
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("\x1b]1717;1;c;6;;docs/notes.md\x1b\\")
+                    && l.contains("fn")
+                    && l.contains("a")),
+            "first code line should carry line 6:\n{stdout:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("\x1b]1717;1;c;7;;docs/notes.md\x1b\\")
+                    && l.contains("fn")
+                    && l.contains("b")),
+            "second code line should carry line 7:\n{stdout:?}"
+        );
+
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("\x1b]1717;1;c;10;;docs/notes.md\x1b\\")
+                    && l.contains('A')
+                    && l.contains('B')),
+            "table header should carry line 10:\n{stdout:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("\x1b]1717;1;c;12;;docs/notes.md\x1b\\")
+                    && l.contains('1')
+                    && l.contains('2')),
+            "table body row should carry line 12:\n{stdout:?}"
+        );
+
+        // Blank separator lines and table rules must not carry OSC 1717 records.
+        assert!(lines.contains(&""), "blank separator lines should be kept");
+        assert!(
+            lines
+                .iter()
+                .filter(|l| l.contains('─'))
+                .all(|l| !l.contains("\x1b]1717;")),
+            "table rules should carry no OSC 1717 record:\n{stdout:?}"
+        );
+
+        // Without OSC1717 advertised, no OSC 1717 sequences are emitted.
+        let plain = render_markdown(markdown);
+        assert!(!plain.contains("\x1b]1717;"));
+    }
 }
