@@ -19,6 +19,7 @@ use textwrap::WordSeparator;
 use crate::references::*;
 use crate::render::data::{CurrentLine, CurrentTable, LinkReferenceDefinition, TableCell};
 use crate::render::highlighting::{is_solarized, make_highlighter, SyntaxColorMode};
+use crate::render::line_sink::LineSink;
 use crate::render::state::*;
 use crate::terminal::capabilities::{MarkCapability, StyleCapability, TerminalCapabilities};
 use crate::terminal::osc::{clear_link, set_link_url};
@@ -362,7 +363,7 @@ pub fn write_link_refs<W: Write>(
     Ok(())
 }
 
-pub fn write_start_code_block<W: Write>(
+pub fn write_start_code_block<W: LineSink>(
     writer: &mut W,
     settings: &Settings,
     indent: u16,
@@ -370,6 +371,7 @@ pub fn write_start_code_block<W: Write>(
     block_kind: CodeBlockKind<'_>,
 ) -> Result<StackedState> {
     if settings.code_block_width == CodeBlockWidth::Full {
+        writer.set_source_line(None);
         write_indent(writer, indent)?;
         write_code_block_bg_line(
             writer,
@@ -493,7 +495,7 @@ fn format_table_cell(cell: TableCell, width: usize, alignment: Alignment) -> Str
     }
 }
 
-pub fn write_table<W: Write>(
+pub fn write_table<W: LineSink>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
     terminal_size: &TerminalSize,
@@ -510,10 +512,12 @@ pub fn write_table<W: Write>(
                 .unwrap_or(u16::MAX),
             terminal_size.columns.saturating_sub(indent),
         );
+        writer.set_source_line(None);
         write_table_rule(writer, capabilities, indent, rule_length)?;
 
         // Write the table head in bold if any.
         if let Some(head) = table.head {
+            writer.set_source_line(head.source_line);
             write_indent(writer, indent)?;
             for ((cell, &width), &alignment) in zip(zip(head.cells, &widths), &table.alignments) {
                 write_styled(
@@ -524,11 +528,13 @@ pub fn write_table<W: Write>(
                 )?;
             }
             writeln!(writer)?;
+            writer.set_source_line(None);
             write_table_rule(writer, capabilities, indent, rule_length)?;
         }
 
         // Write table body.
         for row in table.rows {
+            writer.set_source_line(row.source_line);
             write_indent(writer, indent)?;
             for ((cell, &width), &alignment) in zip(zip(row.cells, &widths), &table.alignments) {
                 write_styled(
@@ -540,6 +546,7 @@ pub fn write_table<W: Write>(
             }
             writeln!(writer)?;
         }
+        writer.set_source_line(None);
         write_table_rule(writer, capabilities, indent, rule_length)?;
     }
     // Do nothing when there are no rows in the table, which should be impossible.
@@ -547,24 +554,31 @@ pub fn write_table<W: Write>(
 }
 
 /// Render buffered literal code block text with variable-width background.
-pub fn write_variable_literal_block<W: Write>(
+pub fn write_variable_literal_block<W: LineSink>(
     writer: &mut W,
     capabilities: &TerminalCapabilities,
     style: &Style,
     bg: Color,
     indent: u16,
-    text: &str,
+    chunks: &[(Option<u32>, String)],
 ) -> std::io::Result<()> {
-    let max_width = LinesWithEndings::from(text)
+    let max_width = chunks
+        .iter()
+        .flat_map(|(_, chunk)| LinesWithEndings::from(chunk))
         .map(|l| display_width(l.trim_end_matches('\n')))
         .max()
         .unwrap_or(0);
+    writer.set_source_line(None);
     write_indent(writer, indent)?;
     write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))?;
-    for line in LinesWithEndings::from(text) {
-        write_indent(writer, indent)?;
-        write_code_block_text(writer, capabilities, style, bg, line, Some(max_width))?;
+    for (chunk_line, chunk) in chunks {
+        for (offset, line) in LinesWithEndings::from(chunk).enumerate() {
+            writer.set_source_line(chunk_line.map(|l| l + offset as u32));
+            write_indent(writer, indent)?;
+            write_code_block_text(writer, capabilities, style, bg, line, Some(max_width))?;
+        }
     }
+    writer.set_source_line(None);
     write_indent(writer, indent)?;
     write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))
 }

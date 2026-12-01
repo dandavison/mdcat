@@ -63,12 +63,21 @@ pub fn read_input<T: AsRef<str>>(filename: T) -> Result<(PathBuf, String)> {
     }
 }
 
+/// Whether the `OSC1717` environment variable advertises protocol version 1 (`V1`).
+pub fn osc1717_v1_advertised() -> bool {
+    std::env::var("OSC1717")
+        .ok()
+        .is_some_and(|v| v.split([',', ' ', ';']).any(|token| token.trim() == "V1"))
+}
+
 /// Process a single file.
 ///
 /// Read from `filename` and render the contents to `output`.
 #[instrument(skip(output, settings, resource_handler), level = "debug")]
 pub fn process_file(
     filename: &str,
+    file_name_override: Option<&str>,
+    osc1717: bool,
     settings: &Settings,
     resource_handler: &dyn ResourceUrlHandler,
     output: &mut Output,
@@ -89,7 +98,22 @@ pub fn process_file(
     let env = Environment::for_local_directory(&base_dir)?;
 
     let mut sink = BufWriter::new(output.writer());
-    pulldown_cmark_mdcat::push_tty(settings, &env, resource_handler, &mut sink, parser)
+    let render_result = if osc1717 {
+        let reported_path =
+            file_name_override.unwrap_or(if filename == "-" { "" } else { filename });
+        pulldown_cmark_mdcat::push_tty_with_line_metadata(
+            settings,
+            &env,
+            resource_handler,
+            &mut sink,
+            &input,
+            reported_path,
+            parser.into_offset_iter(),
+        )
+    } else {
+        pulldown_cmark_mdcat::push_tty(settings, &env, resource_handler, &mut sink, parser)
+    };
+    render_result
         .and_then(|_| {
             event!(Level::TRACE, "Finished rendering, flushing output");
             sink.flush()

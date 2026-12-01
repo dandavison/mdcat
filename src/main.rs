@@ -15,10 +15,10 @@ use mdcat::{create_resource_handler, process_file};
 use pulldown_cmark::HeadingLevel;
 use pulldown_cmark_mdcat::terminal::{TerminalProgram, TerminalSize};
 use pulldown_cmark_mdcat::{HeadingRules, Settings, Theme};
-use two_face::theme::LazyThemeSet;
 use tracing::{event, Level};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::EnvFilter;
+use two_face::theme::LazyThemeSet;
 
 use mdcat::args::Args;
 use mdcat::output::Output;
@@ -154,19 +154,27 @@ fn main() {
                 );
                 // TODO: Handle this error properly
                 let resource_handler = create_resource_handler(args.resource_access()).unwrap();
+                let osc1717 = mdcat::osc1717_v1_advertised();
                 args.filenames
                     .iter()
                     .try_fold(0, |code, filename| {
-                        process_file(filename, &settings, &resource_handler, &mut output)
-                            .map(|_| code)
-                            .or_else(|error| {
-                                eprintln!("Error: {filename}: {error}");
-                                if args.fail_fast {
-                                    Err(error)
-                                } else {
-                                    Ok(1)
-                                }
-                            })
+                        process_file(
+                            filename,
+                            args.file_name.as_deref(),
+                            osc1717,
+                            &settings,
+                            &resource_handler,
+                            &mut output,
+                        )
+                        .map(|_| code)
+                        .or_else(|error| {
+                            eprintln!("Error: {filename}: {error}");
+                            if args.fail_fast {
+                                Err(error)
+                            } else {
+                                Ok(1)
+                            }
+                        })
                     })
                     .unwrap_or(1)
             }

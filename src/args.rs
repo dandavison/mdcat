@@ -147,6 +147,9 @@ pub struct CommonArgs {
     /// Number of spaces per tab character.
     #[arg(long = "tabs", value_name = "N", default_value_t = 8)]
     pub tabs: u8,
+    /// File path to report in OSC 1717 line metadata (defaults to input filename).
+    #[arg(long = "file-name", value_name = "PATH")]
+    pub file_name: Option<String>,
 }
 
 /// What resources mdcat may access.

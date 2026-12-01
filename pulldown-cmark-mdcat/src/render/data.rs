@@ -74,6 +74,8 @@ pub struct TableRow<'a> {
     pub(super) cells: Vec<TableCell<'a>>,
     /// Current incomplete cell of the table row.
     pub(super) current_cell: TableCell<'a>,
+    /// 1-based source line of this row in the markdown input, if tracked.
+    pub(super) source_line: Option<u32>,
 }
 
 impl TableRow<'_> {
@@ -82,6 +84,7 @@ impl TableRow<'_> {
         Self {
             cells: Vec::new(),
             current_cell: TableCell::empty(),
+            source_line: None,
         }
     }
 }
@@ -120,6 +123,12 @@ impl<'a> CurrentTable<'a> {
             indent,
             ..Self::empty()
         }
+    }
+
+    /// Record the 1-based source line for the current table row.
+    pub(super) fn set_row_source_line(mut self, source_line: Option<u32>) -> Self {
+        self.current_row.source_line = source_line;
+        self
     }
 
     /// Push a fragment to the current cell of the current row.
@@ -171,8 +180,8 @@ pub struct StateData<'a> {
     pub(super) current_line: CurrentLine,
     /// The state of the current table.
     pub(super) current_table: CurrentTable<'a>,
-    /// Buffered code block text for variable-width rendering.
-    pub(super) code_block_lines: Vec<String>,
+    /// Buffered code block text chunks and their starting 1-based source line for variable-width rendering.
+    pub(super) code_block_lines: Vec<(Option<u32>, String)>,
 }
 
 impl<'a> StateData<'a> {
@@ -228,12 +237,12 @@ impl<'a> StateData<'a> {
         (self, index)
     }
 
-    pub(super) fn push_code_block_line(mut self, line: String) -> Self {
-        self.code_block_lines.push(line);
+    pub(super) fn push_code_block_line(mut self, source_line: Option<u32>, line: String) -> Self {
+        self.code_block_lines.push((source_line, line));
         self
     }
 
-    pub(super) fn take_code_block_lines(self) -> (Self, Vec<String>) {
+    pub(super) fn take_code_block_lines(self) -> (Self, Vec<(Option<u32>, String)>) {
         let lines = self.code_block_lines;
         (
             StateData {

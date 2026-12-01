@@ -6,7 +6,6 @@
 
 //! Rendering algorithm.
 
-use std::io::prelude::*;
 use std::io::Result;
 
 use anstyle::{Effects, Style};
@@ -28,10 +27,12 @@ use crate::{CodeBlockWidth, Environment, Settings};
 
 mod data;
 mod highlighting;
+pub(crate) mod line_sink;
 mod state;
 mod write;
 
 use crate::references::*;
+use line_sink::LineSink;
 use state::*;
 use write::*;
 
@@ -43,9 +44,9 @@ pub use data::StateData;
 pub use state::State;
 pub use state::StateAndData;
 
-#[allow(clippy::cognitive_complexity)]
+#[allow(clippy::cognitive_complexity, clippy::too_many_arguments)]
 #[instrument(level = "trace", skip(writer, settings, environment, resource_handler))]
-pub fn write_event<'a, W: Write>(
+pub fn write_event<'a, W: LineSink>(
     writer: &mut W,
     settings: &Settings,
     environment: &Environment,
@@ -53,6 +54,7 @@ pub fn write_event<'a, W: Write>(
     state: State,
     data: StateData<'a>,
     event: Event<'a>,
+    source_line: Option<u32>,
 ) -> Result<StateAndData<StateData<'a>>> {
     use self::InlineState::*;
     use self::ListItemState::*;
@@ -450,12 +452,13 @@ pub fn write_event<'a, W: Write>(
             if settings.code_block_width == CodeBlockWidth::Variable {
                 stack
                     .current(attrs.into())
-                    .and_data(data.push_code_block_line(text.to_string()))
+                    .and_data(data.push_code_block_line(source_line, text.to_string()))
                     .ok()
             } else {
                 let LiteralBlockAttrs { indent, style, .. } = attrs;
                 let bg = settings.theme.code_block_background;
-                for line in LinesWithEndings::from(&text) {
+                for (offset, line) in LinesWithEndings::from(&text).enumerate() {
+                    writer.set_source_line(source_line.map(|l| l + offset as u32));
                     write_code_block_text(
                         writer,
                         &settings.terminal_capabilities,
@@ -474,17 +477,17 @@ pub fn write_event<'a, W: Write>(
         (Stacked(stack, LiteralBlock(attrs)), End(TagEnd::CodeBlock)) => {
             if settings.code_block_width == CodeBlockWidth::Variable {
                 let (data, lines) = data.take_code_block_lines();
-                let all_text = lines.join("");
                 write_variable_literal_block(
                     writer,
                     &settings.terminal_capabilities,
                     &attrs.style,
                     settings.theme.code_block_background,
                     attrs.indent,
-                    &all_text,
+                    &lines,
                 )?;
                 stack.pop().and_data(data).ok()
             } else {
+                writer.set_source_line(None);
                 write_code_block_bg_line(
                     writer,
                     &settings.terminal_capabilities,
@@ -540,12 +543,13 @@ pub fn write_event<'a, W: Write>(
             if settings.code_block_width == CodeBlockWidth::Variable {
                 stack
                     .current(attrs.into())
-                    .and_data(data.push_code_block_line(text.to_string()))
+                    .and_data(data.push_code_block_line(source_line, text.to_string()))
                     .ok()
             } else {
                 let highlighter = make_highlighter(&settings.syntax_theme);
                 let bg = Some(settings.theme.code_block_background);
-                for line in LinesWithEndings::from(&text) {
+                for (offset, line) in LinesWithEndings::from(&text).enumerate() {
+                    writer.set_source_line(source_line.map(|l| l + offset as u32));
                     let ops = attrs
                         .parse_state
                         .parse_line(line, settings.syntax_set)
@@ -571,13 +575,15 @@ pub fn write_event<'a, W: Write>(
         }
         (Stacked(stack, HighlightBlock(mut attrs)), End(TagEnd::CodeBlock)) => {
             if settings.code_block_width == CodeBlockWidth::Variable {
-                let (data, lines) = data.take_code_block_lines();
-                let all_text = lines.join("");
+                let (data, chunks) = data.take_code_block_lines();
                 let bg = settings.theme.code_block_background;
-                let max_width = LinesWithEndings::from(&all_text)
+                let max_width = chunks
+                    .iter()
+                    .flat_map(|(_, chunk)| LinesWithEndings::from(chunk))
                     .map(|l| display_width(l.trim_end_matches('\n')))
                     .max()
                     .unwrap_or(0);
+                writer.set_source_line(None);
                 write_indent(writer, attrs.indent)?;
                 write_code_block_bg_line(
                     writer,
@@ -586,25 +592,29 @@ pub fn write_event<'a, W: Write>(
                     Some(max_width + 2),
                 )?;
                 let highlighter = make_highlighter(&settings.syntax_theme);
-                for line in LinesWithEndings::from(&all_text) {
-                    write_indent(writer, attrs.indent)?;
-                    let ops = attrs
-                        .parse_state
-                        .parse_line(line, settings.syntax_set)
-                        .expect("syntect parsing shouldn't fail in mdcat");
-                    highlighting::write_highlighted(
-                        writer,
-                        HighlightIterator::new(
-                            &mut attrs.highlight_state,
-                            &ops,
-                            line,
-                            &highlighter,
-                        ),
-                        attrs.color_mode,
-                        Some(bg),
-                        Some(max_width),
-                    )?;
+                for (chunk_line, chunk) in &chunks {
+                    for (offset, line) in LinesWithEndings::from(chunk).enumerate() {
+                        writer.set_source_line(chunk_line.map(|l| l + offset as u32));
+                        write_indent(writer, attrs.indent)?;
+                        let ops = attrs
+                            .parse_state
+                            .parse_line(line, settings.syntax_set)
+                            .expect("syntect parsing shouldn't fail in mdcat");
+                        highlighting::write_highlighted(
+                            writer,
+                            HighlightIterator::new(
+                                &mut attrs.highlight_state,
+                                &ops,
+                                line,
+                                &highlighter,
+                            ),
+                            attrs.color_mode,
+                            Some(bg),
+                            Some(max_width),
+                        )?;
+                    }
                 }
+                writer.set_source_line(None);
                 write_indent(writer, attrs.indent)?;
                 write_code_block_bg_line(
                     writer,
@@ -614,6 +624,7 @@ pub fn write_event<'a, W: Write>(
                 )?;
                 stack.pop().and_data(data).ok()
             } else {
+                writer.set_source_line(None);
                 write_code_block_bg_line(
                     writer,
                     &settings.terminal_capabilities,
@@ -990,8 +1001,15 @@ pub fn write_event<'a, W: Write>(
 
         // Tables
         (Stacked(stack, TableBlock), Start(TableHead))
-        | (Stacked(stack, TableBlock), Start(TableRow))
-        | (Stacked(stack, TableBlock), Start(TableCell)) => {
+        | (Stacked(stack, TableBlock), Start(TableRow)) => {
+            let current_table = data.current_table.set_row_source_line(source_line);
+            let data = StateData {
+                current_table,
+                ..data
+            };
+            Stacked(stack, TableBlock).and_data(data).ok()
+        }
+        (Stacked(stack, TableBlock), Start(TableCell)) => {
             Stacked(stack, TableBlock).and_data(data).ok()
         }
         (Stacked(stack, TableBlock), End(TagEnd::TableHead)) => {
@@ -1067,7 +1085,7 @@ pub fn write_event<'a, W: Write>(
 }
 
 #[instrument(level = "trace", skip(writer, settings, environment))]
-pub fn finish<'a, W: Write>(
+pub fn finish<'a, W: LineSink>(
     writer: &mut W,
     settings: &Settings,
     environment: &Environment,

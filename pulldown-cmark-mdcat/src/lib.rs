@@ -38,6 +38,7 @@
 #![forbid(unsafe_code)]
 
 use std::io::{Error, ErrorKind, Result, Write};
+use std::ops::Range;
 use std::path::Path;
 
 use gethostname::gethostname;
@@ -226,26 +227,80 @@ where
     I: Iterator<Item = Event<'e>>,
     W: Write,
 {
+    use render::line_sink::PlainSink;
     use render::*;
     let tab_width = settings.tab_width;
     let mut events = events
         .map(metadata_block_as_code_block)
         .map(|e| expand_event_tabs(e, tab_width));
+    let mut sink = PlainSink(writer);
     let StateAndData(final_state, final_data) = events.try_fold(
         StateAndData(State::default(), StateData::default()),
         |StateAndData(state, data), event| {
             write_event(
-                writer,
+                &mut sink,
                 settings,
                 environment,
                 &resource_handler,
                 state,
                 data,
                 event,
+                None,
             )
         },
     )?;
-    finish(writer, settings, environment, final_state, final_data)
+    finish(&mut sink, settings, environment, final_state, final_data)
+}
+
+/// Write markdown to a TTY with OSC 1717 V1 source-line metadata on each content row.
+///
+/// Emits the OSC 1717 V1 handshake on its own line, then prefixes each rendered content row with
+/// `\x1b]1717;1;c;<line>;;<file_path>\x1b\\` using the 1-based source line of the markdown event
+/// in `source`. Blank separator lines, table borders, and code-block padding lines carry no record.
+#[instrument(level = "debug", skip_all, fields(environment.hostname = environment.hostname.as_str(), environment.base_url = &environment.base_url.as_str()))]
+pub fn push_tty_with_line_metadata<'a, 'e, W, I>(
+    settings: &Settings,
+    environment: &Environment,
+    resource_handler: &dyn ResourceUrlHandler,
+    writer: &'a mut W,
+    source: &str,
+    file_path: &str,
+    events: I,
+) -> Result<()>
+where
+    I: Iterator<Item = (Event<'e>, Range<usize>)>,
+    W: Write,
+{
+    use render::line_sink::{LineIndex, LineSink, Osc1717Sink};
+    use render::*;
+    let index = LineIndex::new(source);
+    let tab_width = settings.tab_width;
+    let mut sink = Osc1717Sink::new(writer, file_path);
+    sink.write_handshake()?;
+    let mut events = events.map(|(event, range)| {
+        let event = expand_event_tabs(metadata_block_as_code_block(event), tab_width);
+        let line = Some(index.line_of(range.start));
+        (event, line)
+    });
+    let StateAndData(final_state, final_data) = events.try_fold(
+        StateAndData(State::default(), StateData::default()),
+        |StateAndData(state, data), (event, line)| {
+            sink.set_source_line(line);
+            write_event(
+                &mut sink,
+                settings,
+                environment,
+                &resource_handler,
+                state,
+                data,
+                event,
+                line,
+            )
+        },
+    )?;
+    sink.set_source_line(None);
+    finish(&mut sink, settings, environment, final_state, final_data)?;
+    sink.finish()
 }
 
 #[cfg(test)]
