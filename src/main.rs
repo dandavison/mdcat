@@ -144,6 +144,7 @@ fn main() {
                     heading_rules,
                     code_block_width,
                     tab_width: args.tabs,
+                    hard_breaks: args.hard_breaks,
                 };
                 event!(
                     target: "mdcat::main",

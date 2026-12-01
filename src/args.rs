@@ -150,6 +150,9 @@ pub struct CommonArgs {
     /// File path to report in OSC 1717 line metadata (defaults to input filename).
     #[arg(long = "file-name", value_name = "PATH")]
     pub file_name: Option<String>,
+    /// Render soft line breaks (single newlines) as hard line breaks.
+    #[arg(long = "hard-breaks")]
+    pub hard_breaks: bool,
 }
 
 /// What resources mdcat may access.

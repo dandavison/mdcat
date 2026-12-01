@@ -85,6 +85,7 @@ fn test_render() {
         heading_rules: HeadingRules::default(),
         code_block_width: CodeBlockWidth::default(),
         tab_width: 8,
+        hard_breaks: false,
     };
     let ansi_settings = Settings {
         terminal_capabilities: TerminalProgram::Ansi.capabilities(),
@@ -95,6 +96,7 @@ fn test_render() {
         heading_rules: HeadingRules::default(),
         code_block_width: CodeBlockWidth::default(),
         tab_width: 8,
+        hard_breaks: false,
     };
     let iterm2_settings = Settings {
         terminal_capabilities: TerminalProgram::ITerm2.capabilities(),
@@ -105,6 +107,7 @@ fn test_render() {
         heading_rules: HeadingRules::default(),
         code_block_width: CodeBlockWidth::default(),
         tab_width: 8,
+        hard_breaks: false,
     };
 
     glob!("markdown/**/*.md", |markdown_file| {

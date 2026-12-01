@@ -126,6 +126,8 @@ pub struct Settings<'a> {
     pub code_block_width: CodeBlockWidth,
     /// Number of spaces to replace each tab character with (0 = no expansion).
     pub tab_width: u8,
+    /// Render soft line breaks (single newlines) as hard line breaks.
+    pub hard_breaks: bool,
 }
 
 /// The environment to render markdown in.
@@ -205,6 +207,14 @@ fn expand_event_tabs(event: Event<'_>, tab_width: u8) -> Event<'_> {
     }
 }
 
+fn soft_break_as_hard_break(event: Event<'_>, hard_breaks: bool) -> Event<'_> {
+    if hard_breaks && matches!(event, Event::SoftBreak) {
+        Event::HardBreak
+    } else {
+        event
+    }
+}
+
 /// Write markdown to a TTY.
 ///
 /// Iterate over Markdown AST `events`, format each event for TTY output and
@@ -230,9 +240,10 @@ where
     use render::line_sink::PlainSink;
     use render::*;
     let tab_width = settings.tab_width;
+    let hard_breaks = settings.hard_breaks;
     let mut events = events
         .map(metadata_block_as_code_block)
-        .map(|e| expand_event_tabs(e, tab_width));
+        .map(|e| soft_break_as_hard_break(expand_event_tabs(e, tab_width), hard_breaks));
     let mut sink = PlainSink(writer);
     let StateAndData(final_state, final_data) = events.try_fold(
         StateAndData(State::default(), StateData::default()),
@@ -275,10 +286,14 @@ where
     use render::*;
     let index = LineIndex::new(source);
     let tab_width = settings.tab_width;
+    let hard_breaks = settings.hard_breaks;
     let mut sink = Osc1717Sink::new(writer, file_path);
     sink.write_handshake()?;
     let mut events = events.map(|(event, range)| {
-        let event = expand_event_tabs(metadata_block_as_code_block(event), tab_width);
+        let event = soft_break_as_hard_break(
+            expand_event_tabs(metadata_block_as_code_block(event), tab_width),
+            hard_breaks,
+        );
         let line = Some(index.line_of(range.start));
         (event, line)
     });
@@ -332,6 +347,7 @@ mod tests {
                 heading_rules: HeadingRules::default(),
                 code_block_width: CodeBlockWidth::default(),
                 tab_width: 8,
+                hard_breaks: false,
             },
         )
     }
