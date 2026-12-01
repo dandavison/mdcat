@@ -236,4 +236,27 @@ fn b() {}
         let plain = render_markdown(markdown);
         assert!(!plain.contains("\x1b]1717;"));
     }
+
+    #[test]
+    fn hard_breaks_renders_soft_breaks_as_newlines() {
+        let markdown = "First line\nSecond line\n";
+        let mut child = cargo_mdcat()
+            .args(["--paging=never", "--no-colour", "--hard-breaks"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        write!(child.stdin.take().unwrap(), "{markdown}").unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "mdcat failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        similar_asserts::assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "First line\nSecond line\n"
+        );
+    }
 }
