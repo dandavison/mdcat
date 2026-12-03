@@ -259,4 +259,59 @@ fn b() {}
             "First line\nSecond line\n"
         );
     }
+
+    #[test]
+    fn dark_and_light_flags_select_code_block_theme_and_background() {
+        let markdown = "```rust\nfn main() {}\n```\n";
+        let run = |extra: &[&str]| {
+            let mut child = cargo_mdcat()
+                .args(["--paging=never", "--ansi"])
+                .args(extra)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            write!(child.stdin.take().unwrap(), "{markdown}").unwrap();
+            child.wait_with_output().unwrap()
+        };
+
+        let light = run(&["--light"]);
+        assert!(
+            light.status.success(),
+            "mdcat --light failed: {}",
+            String::from_utf8_lossy(&light.stderr)
+        );
+        let light_out = String::from_utf8(light.stdout).unwrap();
+        assert!(
+            light_out.contains("48;5;254"),
+            "expected light code block background (254):\n{light_out:?}"
+        );
+
+        let dark = run(&["--dark"]);
+        assert!(
+            dark.status.success(),
+            "mdcat --dark failed: {}",
+            String::from_utf8_lossy(&dark.stderr)
+        );
+        let dark_out = String::from_utf8(dark.stdout).unwrap();
+        assert!(
+            dark_out.contains("48;5;235"),
+            "expected dark code block background (235):\n{dark_out:?}"
+        );
+        assert_ne!(light_out, dark_out);
+
+        // Explicit --code-block-style overrides --dark's default background.
+        let custom = run(&["--dark", "--code-block-style", "240"]);
+        assert!(custom.status.success());
+        let custom_out = String::from_utf8(custom.stdout).unwrap();
+        assert!(
+            custom_out.contains("48;5;240"),
+            "expected custom code block background (240):\n{custom_out:?}"
+        );
+
+        // --light and --dark conflict.
+        let conflict = run(&["--light", "--dark"]);
+        assert!(!conflict.status.success());
+    }
 }
