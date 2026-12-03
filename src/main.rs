@@ -88,7 +88,12 @@ fn main() {
             terminal_size
         };
 
-        let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or("InspiredGitHub");
+        let default_syntax_theme = if args.dark {
+            "Monokai Extended"
+        } else {
+            "InspiredGitHub"
+        };
+        let syntax_theme_name = args.syntax_theme.as_deref().unwrap_or(default_syntax_theme);
         let syntax_theme = match theme_set.get(syntax_theme_name) {
             Some(theme) => theme.clone(),
             None => {
@@ -116,7 +121,11 @@ fn main() {
 
         let exit_code = match Output::new(args.paginate()) {
             Ok(mut output) => {
-                let mut theme = Theme::default();
+                let mut theme = if args.dark {
+                    Theme::dark()
+                } else {
+                    Theme::light()
+                };
                 if let Some(ref color_str) = args.code_block_style {
                     match parse_color(color_str) {
                         Some(color) => theme.code_block_background = color,

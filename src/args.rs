@@ -153,6 +153,12 @@ pub struct CommonArgs {
     /// Render soft line breaks (single newlines) as hard line breaks.
     #[arg(long = "hard-breaks")]
     pub hard_breaks: bool,
+    /// Use defaults for a light terminal background (default).
+    #[arg(long, conflicts_with = "dark")]
+    pub light: bool,
+    /// Use defaults for a dark terminal background.
+    #[arg(long, conflicts_with = "light")]
+    pub dark: bool,
 }
 
 /// What resources mdcat may access.

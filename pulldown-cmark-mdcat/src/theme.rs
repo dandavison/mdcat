@@ -31,9 +31,9 @@ pub struct Theme {
     pub(crate) heading_style: Style,
 }
 
-impl Default for Theme {
-    /// The default theme from mdcat 1.x
-    fn default() -> Self {
+impl Theme {
+    /// Theme defaults for a light terminal background.
+    pub fn light() -> Self {
         Self {
             html_block_style: Style::new().fg_color(Some(AnsiColor::Green.into())),
             inline_html_style: Style::new().fg_color(Some(AnsiColor::Green.into())),
@@ -44,6 +44,21 @@ impl Default for Theme {
             code_block_background: Ansi256Color(254).into(),
             heading_style: Style::new().fg_color(Some(AnsiColor::Blue.into())).bold(),
         }
+    }
+
+    /// Theme defaults for a dark terminal background.
+    pub fn dark() -> Self {
+        Self {
+            code_block_background: Ansi256Color(235).into(),
+            ..Self::light()
+        }
+    }
+}
+
+impl Default for Theme {
+    /// The default theme from mdcat 1.x
+    fn default() -> Self {
+        Self::light()
     }
 }
 
