@@ -375,6 +375,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c297a1c74b71ae29df00c3e22dd9534821d60eb9af5a0192823fa2acea70c2a"
 
 [[package]]
+name = "delta-mdcat"
+version = "0.1.0"
+dependencies = [
+ "anstyle",
+ "base64",
+ "gethostname",
+ "glob",
+ "image",
+ "insta",
+ "mime",
+ "pulldown-cmark",
+ "regex",
+ "resvg",
+ "rustix",
+ "similar-asserts",
+ "syntect",
+ "temp-env",
+ "terminal_size",
+ "textwrap",
+ "tracing",
+ "two-face",
+ "url",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -946,9 +971,9 @@ dependencies = [
  "clap",
  "clap_complete",
  "curl",
+ "delta-mdcat",
  "mime",
  "pulldown-cmark",
- "pulldown-cmark-mdcat",
  "shell-words",
  "similar-asserts",
  "tracing",
@@ -1081,6 +1106,28 @@ name = "once_cell"
 version = "1.20.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1261fe7e33c73b354eab43b1273a57c8f967d0391e80353e51f764ac02cf6775"
+
+[[package]]
+name = "onig"
+version = "6.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "336b9c63443aceef14bea841b899035ae3abe89b7c486aaf4c5bd8aafedac3f0"
+dependencies = [
+ "bitflags 2.6.0",
+ "libc",
+ "once_cell",
+ "onig_sys",
+]
+
+[[package]]
+name = "onig_sys"
+version = "69.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7f86c6eef3d6df15f23bcfb6af487cbd2fed4e5581d58d5bf1f5f8b7f6727dc"
+dependencies = [
+ "cc",
+ "pkg-config",
+]
 
 [[package]]
 name = "openssl-probe"
@@ -1226,31 +1273,6 @@ name = "pulldown-cmark-escape"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
-
-[[package]]
-name = "pulldown-cmark-mdcat"
-version = "2.7.1"
-dependencies = [
- "anstyle",
- "base64",
- "gethostname",
- "glob",
- "image",
- "insta",
- "mime",
- "pulldown-cmark",
- "regex",
- "resvg",
- "rustix",
- "similar-asserts",
- "syntect",
- "temp-env",
- "terminal_size",
- "textwrap",
- "tracing",
- "two-face",
- "url",
-]
 
 [[package]]
 name = "qoi"
@@ -1705,6 +1727,7 @@ dependencies = [
  "flate2",
  "fnv",
  "once_cell",
+ "onig",
  "regex-syntax 0.8.5",
  "serde",
  "serde_derive",

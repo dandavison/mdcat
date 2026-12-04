@@ -1,23 +1,29 @@
 [package]
-name = "pulldown-cmark-mdcat"
-description = "Render pulldown-cmark events to TTY"
+name = "delta-mdcat"
+description = "A fork of pulldown-cmark-mdcat with OSC 1717 line metadata, published as a library for delta to embed"
+version = "0.1.0"
 readme = "README.md"
-documentation = "https://docs.rs/pulldown-cmark-mdcat"
 keywords = ["markdown", "less", "cat", "cmark"]
-homepage.workspace = true
-repository.workspace = true
-version.workspace = true
+homepage = "https://github.com/dandavison/mdcat"
+repository = "https://github.com/dandavison/mdcat"
 categories.workspace = true
 license.workspace = true
-authors.workspace = true
+authors = [
+    "Sebastian Wiesner <sebastian@swsnr.de>",
+    "Dan Davison <dandavison7@gmail.com>",
+]
 edition.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "pulldown_cmark_mdcat"
 
 [features]
 default = ["svg", "image-processing", "regex-fancy"]
 svg = ["dep:resvg"]
 image-processing = ["dep:image"]
 regex-fancy = ["syntect/regex-fancy"]
+regex-onig = ["syntect/regex-onig"]
 
 [dependencies]
 base64 = { version = "0.22.1", default-features = false, features = ["std"] }
