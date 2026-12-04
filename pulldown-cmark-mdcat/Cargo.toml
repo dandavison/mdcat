@@ -14,16 +14,17 @@ edition.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["svg", "image-processing"]
+default = ["svg", "image-processing", "regex-fancy"]
 svg = ["dep:resvg"]
 image-processing = ["dep:image"]
+regex-fancy = ["syntect/regex-fancy"]
 
 [dependencies]
 base64 = { version = "0.22.1", default-features = false, features = ["std"] }
 anstyle = { version = "1.0.7", default-features = false }
 mime = { workspace = true }
 pulldown-cmark = { workspace = true }
-syntect = { workspace = true, features = ["parsing", "regex-fancy"] }
+syntect = { workspace = true, features = ["parsing"] }
 textwrap = { version = "0.16.1", default-features = false, features = ["unicode-linebreak", "unicode-width"] }
 tracing = { workspace = true }
 url = { workspace = true }
