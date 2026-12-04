@@ -265,7 +265,7 @@ impl KittyGraphicsProtocol {
                     mime_data.mime_type
                 );
                 Err(std::io::Error::new(
-                    ErrorKind::Unsupported,
+                    std::io::ErrorKind::Unsupported,
                     format!(
                         "Image data with mime type {:?} not supported",
                         mime_data.mime_type
