@@ -1,7 +1,7 @@
 [package]
 name = "delta-mdcat"
 description = "A fork of pulldown-cmark-mdcat with OSC 1717 line metadata, published as a library for delta to embed"
-version = "0.1.0"
+version = "0.1.1"
 readme = "README.md"
 keywords = ["markdown", "less", "cat", "cmark"]
 homepage = "https://github.com/dandavison/mdcat"
