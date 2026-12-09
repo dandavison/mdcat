@@ -62,3 +62,25 @@ fn lines_are_below_column_width_of_terminal() {
         }
     });
 }
+
+#[test]
+fn br_in_table_cell_starts_a_new_line_in_the_cell() {
+    let settings = Settings {
+        terminal_capabilities: TerminalProgram::Dumb.capabilities(),
+        terminal_size: TerminalSize::default(),
+        theme: Theme::default(),
+        syntax_set: &two_face::syntax::extra_newlines(),
+        syntax_theme: syntect::highlighting::Theme::default(),
+        heading_rules: pulldown_cmark_mdcat::HeadingRules::default(),
+        code_block_width: pulldown_cmark_mdcat::CodeBlockWidth::default(),
+        tab_width: 8,
+        hard_breaks: false,
+    };
+    let markdown = "| a | b |\n| --- | --- |\n| x<br>yy<br/>z | short |\n";
+    let rendered = render_to_string(markdown, &settings);
+    let lines: Vec<&str> = rendered.lines().map(str::trim_end).collect();
+    assert!(
+        lines.windows(3).any(|w| w == [" x   short", " yy", " z"]),
+        "cell lines not rendered on separate lines:\n{rendered}"
+    );
+}

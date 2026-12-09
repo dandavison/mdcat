@@ -1,0 +1,22 @@
+---
+source: pulldown-cmark-mdcat/tests/render.rs
+expression: "render_to_string(markdown_file, &iterm2_settings)"
+input_file: pulldown-cmark-mdcat/tests/markdown/wrapping/tables.md
+snapshot_kind: text
+---
+────────────────────────────────────────────────────────────────────────────────
+[1m left                                   [0m[1m right                                  [0m
+────────────────────────────────────────────────────────────────────────────────
+ word word word word word word word      word word word word word word word     
+ word word word word word word word      word word word word word word word     
+ word word word word word word word      word word word word word word word     
+ word word word word word word word      word word word word word word word     
+ word word word word word word word      word word word word word word word     
+ word word word word word                word word word word word               
+ short                                   word word word word word word word     
+                                         word word word word word word word     
+                                         word word word word word word word     
+                                         word word word word word word word     
+                                         word word word word word word word     
+                                         word word word word word               
+────────────────────────────────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ use textwrap::core::{display_width, Word};
 use textwrap::WordSeparator;
 
 use crate::references::*;
-use crate::render::data::{CurrentLine, CurrentTable, LinkReferenceDefinition, TableCell};
+use crate::render::data::{CurrentLine, CurrentTable, LinkReferenceDefinition, TableRow};
 use crate::render::highlighting::{is_solarized, make_highlighter, SyntaxColorMode};
 use crate::render::line_sink::LineSink;
 use crate::render::state::*;
@@ -456,20 +456,70 @@ pub fn write_heading_rule<W: Write>(
     Ok(())
 }
 
-fn calculate_column_widths(table: &CurrentTable) -> Option<Vec<usize>> {
-    let first_row = table.head.as_ref().or(table.rows.first())?;
-    let mut widths = vec![0; first_row.cells.len()];
-    let rows = table.head.iter().chain(table.rows.as_slice());
-    for row in rows {
-        let current = row.cells.as_slice().iter().map(|cell| {
+/// The lines of each cell in a row, split at `<br>` but not yet wrapped.
+fn cell_lines(row: &TableRow) -> Vec<Vec<String>> {
+    row.cells
+        .iter()
+        .map(|cell| {
             cell.fragments
-                .as_slice()
-                .iter()
-                .fold(0, |acc, x| acc + x.len())
-        });
-        widths = zip(widths, current).map(|(a, b)| max(a, b)).collect();
+                .concat()
+                .split('\n')
+                .map(|line| line.trim().to_string())
+                .collect()
+        })
+        .collect()
+}
+
+/// The widest line in each column.
+fn natural_column_widths(rows: &[Vec<Vec<String>>]) -> Vec<usize> {
+    let mut widths = vec![0; rows.first().map_or(0, Vec::len)];
+    for row in rows {
+        for (width, lines) in zip(&mut widths, row) {
+            let widest = lines.iter().map(|l| display_width(l)).max().unwrap_or(0);
+            *width = max(*width, widest);
+        }
     }
-    Some(widths)
+    widths
+}
+
+/// Shrink column widths so that their sum fits in `available` columns.
+///
+/// Columns narrower than an equal share of the remaining space keep their natural width; the
+/// space left over is shared equally between the wider columns, whose cells are then wrapped.
+/// Every column keeps a width of at least 1, so a table with more columns than the terminal
+/// can fit still overflows.
+fn fit_column_widths(natural: &[usize], available: usize) -> Vec<usize> {
+    if natural.iter().sum::<usize>() <= available {
+        return natural.to_vec();
+    }
+    let mut widths = vec![None; natural.len()];
+    let mut remaining = available;
+    loop {
+        let unfixed: Vec<usize> = (0..natural.len())
+            .filter(|&i| widths[i].is_none())
+            .collect();
+        if unfixed.is_empty() {
+            break;
+        }
+        let share = remaining / unfixed.len();
+        let narrow: Vec<usize> = unfixed
+            .iter()
+            .copied()
+            .filter(|&i| natural[i] <= share)
+            .collect();
+        if narrow.is_empty() {
+            let extra = remaining % unfixed.len();
+            for (n, &i) in unfixed.iter().enumerate() {
+                widths[i] = Some(max(1, share + usize::from(n < extra)));
+            }
+            break;
+        }
+        for i in narrow {
+            widths[i] = Some(natural[i]);
+            remaining -= natural[i];
+        }
+    }
+    widths.into_iter().map(|w| w.unwrap_or(1)).collect()
 }
 
 // TODO: Support themes for table rule.
@@ -485,14 +535,55 @@ fn write_table_rule<W: Write>(
     writeln!(writer)
 }
 
-fn format_table_cell(cell: TableCell, width: usize, alignment: Alignment) -> String {
+fn format_table_cell_line(content: &str, width: usize, alignment: Alignment) -> String {
     use Alignment::*;
-    let content = cell.fragments.join("");
-    match alignment {
-        Left | None => format!(" {:<width$} ", content),
-        Center => format!(" {:^width$} ", content),
-        Right => format!(" {:>width$} ", content),
+    let padding = width.saturating_sub(display_width(content));
+    let (left, right) = match alignment {
+        Left | None => (0, padding),
+        Center => (padding / 2, padding - padding / 2),
+        Right => (padding, 0),
+    };
+    format!(" {}{}{} ", " ".repeat(left), content, " ".repeat(right))
+}
+
+/// Write a row of cells, wrapping each cell's lines to its column width.
+fn write_table_row<W: LineSink>(
+    writer: &mut W,
+    capabilities: &TerminalCapabilities,
+    style: &Style,
+    indent: u16,
+    cells: Vec<Vec<String>>,
+    widths: &[usize],
+    alignments: &[Alignment],
+) -> Result<()> {
+    let wrapped: Vec<Vec<String>> = zip(cells, widths)
+        .map(|(lines, &width)| {
+            lines
+                .iter()
+                .flat_map(|line| {
+                    textwrap::wrap(line, width)
+                        .into_iter()
+                        .map(|l| l.into_owned())
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        })
+        .collect();
+    let height = wrapped.iter().map(Vec::len).max().unwrap_or(0);
+    for i in 0..height {
+        write_indent(writer, indent)?;
+        for ((lines, &width), &alignment) in zip(zip(&wrapped, widths), alignments) {
+            let line = lines.get(i).map_or("", String::as_str);
+            write_styled(
+                writer,
+                capabilities,
+                style,
+                format_table_cell_line(line, width, alignment),
+            )?;
+        }
+        writeln!(writer)?;
     }
+    Ok(())
 }
 
 pub fn write_table<W: LineSink>(
@@ -502,55 +593,69 @@ pub fn write_table<W: LineSink>(
     table: CurrentTable,
 ) -> Result<()> {
     let indent = table.indent;
-    if let Some(widths) = calculate_column_widths(&table) {
-        // Calculate length of the table rule.
-        let total_width: usize = widths.iter().sum();
-        let rule_length = min(
-            // We use two spaces for padding for each cell in format_table_cell.
-            (total_width + 2 * widths.len())
-                .try_into()
-                .unwrap_or(u16::MAX),
-            terminal_size.columns.saturating_sub(indent),
-        );
-        writer.set_source_line(None);
-        write_table_rule(writer, capabilities, indent, rule_length)?;
+    let head = table
+        .head
+        .as_ref()
+        .map(|row| (row.source_line, cell_lines(row)));
+    let rows: Vec<_> = table
+        .rows
+        .iter()
+        .map(|row| (row.source_line, cell_lines(row)))
+        .collect();
+    let all_rows: Vec<Vec<Vec<String>>> = head
+        .iter()
+        .chain(&rows)
+        .map(|(_, cells)| cells.clone())
+        .collect();
+    if all_rows.is_empty() {
+        // There are no rows in the table, which should be impossible.
+        return Ok(());
+    }
+    let natural = natural_column_widths(&all_rows);
+    // We use two spaces for padding for each cell in format_table_cell_line.
+    let available =
+        usize::from(terminal_size.columns.saturating_sub(indent)).saturating_sub(2 * natural.len());
+    let widths = fit_column_widths(&natural, available);
+    let total_width: usize = widths.iter().sum();
+    let rule_length = min(
+        (total_width + 2 * widths.len())
+            .try_into()
+            .unwrap_or(u16::MAX),
+        terminal_size.columns.saturating_sub(indent),
+    );
+    writer.set_source_line(None);
+    write_table_rule(writer, capabilities, indent, rule_length)?;
 
-        // Write the table head in bold if any.
-        if let Some(head) = table.head {
-            writer.set_source_line(head.source_line);
-            write_indent(writer, indent)?;
-            for ((cell, &width), &alignment) in zip(zip(head.cells, &widths), &table.alignments) {
-                write_styled(
-                    writer,
-                    capabilities,
-                    &Style::new().bold(),
-                    format_table_cell(cell, width, alignment),
-                )?;
-            }
-            writeln!(writer)?;
-            writer.set_source_line(None);
-            write_table_rule(writer, capabilities, indent, rule_length)?;
-        }
-
-        // Write table body.
-        for row in table.rows {
-            writer.set_source_line(row.source_line);
-            write_indent(writer, indent)?;
-            for ((cell, &width), &alignment) in zip(zip(row.cells, &widths), &table.alignments) {
-                write_styled(
-                    writer,
-                    capabilities,
-                    &Style::new(),
-                    format_table_cell(cell, width, alignment),
-                )?;
-            }
-            writeln!(writer)?;
-        }
+    // Write the table head in bold if any.
+    if let Some((source_line, cells)) = head {
+        writer.set_source_line(source_line);
+        write_table_row(
+            writer,
+            capabilities,
+            &Style::new().bold(),
+            indent,
+            cells,
+            &widths,
+            &table.alignments,
+        )?;
         writer.set_source_line(None);
         write_table_rule(writer, capabilities, indent, rule_length)?;
     }
-    // Do nothing when there are no rows in the table, which should be impossible.
-    Ok(())
+
+    for (source_line, cells) in rows {
+        writer.set_source_line(source_line);
+        write_table_row(
+            writer,
+            capabilities,
+            &Style::new(),
+            indent,
+            cells,
+            &widths,
+            &table.alignments,
+        )?;
+    }
+    writer.set_source_line(None);
+    write_table_rule(writer, capabilities, indent, rule_length)
 }
 
 /// Render buffered literal code block text with variable-width background.

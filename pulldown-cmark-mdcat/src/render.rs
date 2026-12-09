@@ -13,7 +13,7 @@ use pulldown_cmark::Event::*;
 use pulldown_cmark::Tag;
 use pulldown_cmark::Tag::*;
 use pulldown_cmark::TagEnd;
-use pulldown_cmark::{Event, LinkType};
+use pulldown_cmark::{CowStr, Event, LinkType};
 use syntect::highlighting::HighlightIterator;
 use syntect::util::LinesWithEndings;
 use textwrap::core::display_width;
@@ -1069,8 +1069,21 @@ pub fn write_event<'a, W: LineSink>(
         | (Stacked(stack, TableBlock), End(TagEnd::Strong))
         | (Stacked(stack, TableBlock), End(TagEnd::Strikethrough))
         | (Stacked(stack, TableBlock), End(TagEnd::Link))
-        | (Stacked(stack, TableBlock), End(TagEnd::Image))
-        | (Stacked(stack, TableBlock), InlineHtml(_)) => {
+        | (Stacked(stack, TableBlock), End(TagEnd::Image)) => {
+            Stacked(stack, TableBlock).and_data(data).ok()
+        }
+        // GFM table cells cannot contain newlines, so `<br>` is the usual way to break a line
+        // in a cell. All other inline HTML in a table is ignored.
+        (Stacked(stack, TableBlock), InlineHtml(html)) => {
+            let current_table = if is_br_tag(&html) {
+                data.current_table.push_fragment(CowStr::Borrowed("\n"))
+            } else {
+                data.current_table
+            };
+            let data = StateData {
+                current_table,
+                ..data
+            };
             Stacked(stack, TableBlock).and_data(data).ok()
         }
 
@@ -1111,4 +1124,14 @@ pub fn finish<'a, W: LineSink>(
             panic!("Must finish in state TopLevel but got: {state:?}");
         }
     }
+}
+
+/// Whether `html` is a `<br>` tag, in any of its spellings (`<br>`, `<br/>`, `<BR />`, …).
+fn is_br_tag(html: &str) -> bool {
+    let inner = html
+        .trim()
+        .strip_prefix('<')
+        .and_then(|s| s.strip_suffix('>'))
+        .map(|s| s.trim_end_matches('/').trim());
+    inner.is_some_and(|s| s.eq_ignore_ascii_case("br"))
 }
