@@ -42,9 +42,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use gethostname::gethostname;
-use pulldown_cmark::{
-    CodeBlockKind, CowStr, Event, HeadingLevel, MetadataBlockKind, Tag, TagEnd,
-};
+use pulldown_cmark::{CodeBlockKind, CowStr, Event, HeadingLevel, MetadataBlockKind, Tag, TagEnd};
 use syntect::highlighting::Theme as SyntectTheme;
 use syntect::parsing::SyntaxSet;
 use tracing::instrument;
@@ -471,6 +469,92 @@ Hello [Donald](http://example.com/Donald)"
                 )
                 .unwrap())
             })
+        }
+    }
+
+    mod line_metadata {
+        use pulldown_cmark::{Options, Parser};
+
+        use super::*;
+
+        fn render(markdown: &str, code_block_width: CodeBlockWidth) -> String {
+            let syntax_set = two_face::syntax::extra_newlines();
+            let settings = Settings {
+                syntax_set: &syntax_set,
+                syntax_theme: SyntectTheme::default(),
+                terminal_capabilities: TerminalProgram::Ansi.capabilities(),
+                terminal_size: TerminalSize::default(),
+                theme: Theme::default(),
+                heading_rules: HeadingRules::default(),
+                code_block_width,
+                tab_width: 8,
+                hard_breaks: false,
+            };
+            let env = Environment::for_local_directory(&std::env::current_dir().unwrap()).unwrap();
+            let mut sink = Vec::new();
+            push_tty_with_line_metadata(
+                &settings,
+                &env,
+                &NoopResourceHandler,
+                &mut sink,
+                markdown,
+                "f.md",
+                Parser::new_ext(markdown, Options::empty()).into_offset_iter(),
+            )
+            .unwrap();
+            String::from_utf8(sink).unwrap()
+        }
+
+        /// The source line of each row that is not blank, or `None` for a row with no record.
+        fn row_lines(rendered: &str) -> Vec<Option<u32>> {
+            rendered
+                .lines()
+                .skip(1)
+                .filter(|row| !row.is_empty())
+                .map(|row| {
+                    let rest = row.strip_prefix("\x1b]1717;1;c;")?;
+                    rest[..rest.find(';')?].parse().ok()
+                })
+                .collect()
+        }
+
+        /// The padding rows above and below a fenced code block are where its fences are drawn,
+        /// so they carry the records of the fence lines.
+        #[test]
+        fn a_fenced_code_blocks_padding_rows_carry_its_fence_lines() {
+            for width in [CodeBlockWidth::Variable, CodeBlockWidth::Full] {
+                for lang in ["d2", "rust"] {
+                    let markdown = format!("before\n\n```{lang}\na\nb\n```\n\nafter\n");
+                    assert_eq!(
+                        row_lines(&render(&markdown, width)),
+                        [Some(1), Some(3), Some(4), Some(5), Some(6), Some(8)],
+                        "{width:?} {lang}: {:?}",
+                        render(&markdown, width)
+                    );
+                }
+            }
+        }
+
+        /// An indented code block has no fence lines, so its padding rows carry no record; nor
+        /// does the row below a fenced block that is never closed.
+        #[test]
+        fn padding_rows_with_no_fence_line_carry_no_record() {
+            for width in [CodeBlockWidth::Variable, CodeBlockWidth::Full] {
+                let markdown = "before\n\n    a\n    b\n\nafter\n";
+                assert_eq!(
+                    row_lines(&render(markdown, width)),
+                    [Some(1), None, Some(3), Some(4), None, Some(6)],
+                    "{width:?}: {:?}",
+                    render(markdown, width)
+                );
+                let markdown = "before\n\n```d2\na\n";
+                assert_eq!(
+                    row_lines(&render(markdown, width)),
+                    [Some(1), Some(3), Some(4), None],
+                    "{width:?}: {:?}",
+                    render(markdown, width)
+                );
+            }
         }
     }
 }
