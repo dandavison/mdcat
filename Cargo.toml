@@ -71,7 +71,7 @@ url = "2.5.2"
 
 # Our own crates; pinned to an exact version because we release all of this repo
 # in a single version. cargo release takes care of updating these.
-pulldown-cmark-mdcat = { package = "delta-mdcat", version = "=0.1.1", path = "pulldown-cmark-mdcat", default-features = false }
+pulldown-cmark-mdcat = { package = "delta-mdcat", version = "=0.1.2", path = "pulldown-cmark-mdcat", default-features = false }
 
 [workspace.metadata.release]
 allow-branch = ["main"]
