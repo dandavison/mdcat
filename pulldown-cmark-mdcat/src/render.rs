@@ -144,6 +144,7 @@ pub fn write_event<'a, W: LineSink>(
                     0,
                     Style::new(),
                     kind,
+                    data.code_block_fences.0,
                 )?)
                 .and_data(data)
                 .ok()
@@ -284,7 +285,12 @@ pub fn write_event<'a, W: LineSink>(
             stack
                 .push(attrs.into())
                 .current(write_start_code_block(
-                    writer, settings, indent, style, kind,
+                    writer,
+                    settings,
+                    indent,
+                    style,
+                    kind,
+                    data.code_block_fences.0,
                 )?)
                 .and_data(data)
                 .ok()
@@ -358,7 +364,14 @@ pub fn write_event<'a, W: LineSink>(
             let InlineAttrs { indent, style, .. } = attrs;
             stack
                 .push(Inline(ListItem(kind, ItemBlock), attrs))
-                .current(write_start_code_block(writer, settings, indent, style, ck)?)
+                .current(write_start_code_block(
+                    writer,
+                    settings,
+                    indent,
+                    style,
+                    ck,
+                    data.code_block_fences.0,
+                )?)
                 .and_data(data)
                 .ok()
         }
@@ -484,10 +497,11 @@ pub fn write_event<'a, W: LineSink>(
                     settings.theme.code_block_background,
                     attrs.indent,
                     &lines,
+                    data.code_block_fences,
                 )?;
                 stack.pop().and_data(data).ok()
             } else {
-                writer.set_source_line(None);
+                writer.set_source_line(data.code_block_fences.1);
                 write_code_block_bg_line(
                     writer,
                     &settings.terminal_capabilities,
@@ -583,7 +597,7 @@ pub fn write_event<'a, W: LineSink>(
                     .map(|l| display_width(l.trim_end_matches('\n')))
                     .max()
                     .unwrap_or(0);
-                writer.set_source_line(None);
+                writer.set_source_line(data.code_block_fences.0);
                 write_indent(writer, attrs.indent)?;
                 write_code_block_bg_line(
                     writer,
@@ -614,7 +628,7 @@ pub fn write_event<'a, W: LineSink>(
                         )?;
                     }
                 }
-                writer.set_source_line(None);
+                writer.set_source_line(data.code_block_fences.1);
                 write_indent(writer, attrs.indent)?;
                 write_code_block_bg_line(
                     writer,
@@ -624,7 +638,7 @@ pub fn write_event<'a, W: LineSink>(
                 )?;
                 stack.pop().and_data(data).ok()
             } else {
-                writer.set_source_line(None);
+                writer.set_source_line(data.code_block_fences.1);
                 write_code_block_bg_line(
                     writer,
                     &settings.terminal_capabilities,

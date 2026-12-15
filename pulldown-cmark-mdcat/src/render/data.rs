@@ -182,6 +182,10 @@ pub struct StateData<'a> {
     pub(super) current_table: CurrentTable<'a>,
     /// Buffered code block text chunks and their starting 1-based source line for variable-width rendering.
     pub(super) code_block_lines: Vec<(Option<u32>, String)>,
+    /// The 1-based source lines of the current code block's opening and closing fences, drawn as
+    /// the padding rows above and below the block. `None` for a fence the block doesn't have: an
+    /// indented block has neither, and an unclosed fenced block has no closing fence.
+    pub(crate) code_block_fences: (Option<u32>, Option<u32>),
 }
 
 impl<'a> StateData<'a> {
@@ -274,6 +278,7 @@ impl Default for StateData<'_> {
             current_line: CurrentLine::empty(),
             current_table: CurrentTable::empty(),
             code_block_lines: Vec::new(),
+            code_block_fences: (None, None),
         }
     }
 }

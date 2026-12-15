@@ -369,9 +369,10 @@ pub fn write_start_code_block<W: LineSink>(
     indent: u16,
     style: Style,
     block_kind: CodeBlockKind<'_>,
+    opening_fence: Option<u32>,
 ) -> Result<StackedState> {
     if settings.code_block_width == CodeBlockWidth::Full {
-        writer.set_source_line(None);
+        writer.set_source_line(opening_fence);
         write_indent(writer, indent)?;
         write_code_block_bg_line(
             writer,
@@ -666,6 +667,7 @@ pub fn write_variable_literal_block<W: LineSink>(
     bg: Color,
     indent: u16,
     chunks: &[(Option<u32>, String)],
+    (opening_fence, closing_fence): (Option<u32>, Option<u32>),
 ) -> std::io::Result<()> {
     let max_width = chunks
         .iter()
@@ -673,7 +675,7 @@ pub fn write_variable_literal_block<W: LineSink>(
         .map(|l| display_width(l.trim_end_matches('\n')))
         .max()
         .unwrap_or(0);
-    writer.set_source_line(None);
+    writer.set_source_line(opening_fence);
     write_indent(writer, indent)?;
     write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))?;
     for (chunk_line, chunk) in chunks {
@@ -683,7 +685,7 @@ pub fn write_variable_literal_block<W: LineSink>(
             write_code_block_text(writer, capabilities, style, bg, line, Some(max_width))?;
         }
     }
-    writer.set_source_line(None);
+    writer.set_source_line(closing_fence);
     write_indent(writer, indent)?;
     write_code_block_bg_line(writer, capabilities, bg, Some(max_width + 2))
 }

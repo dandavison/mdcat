@@ -195,6 +195,42 @@ fn metadata_block_as_code_block(event: Event<'_>) -> Event<'_> {
     }
 }
 
+/// For the start of a code block or metadata block, the source lines of its opening and closing
+/// fences, as [`render::StateData::code_block_fences`] holds them. `text` is the block's source,
+/// starting at byte `start`.
+fn code_block_fences(
+    event: &Event<'_>,
+    text: &str,
+    start: usize,
+    index: &render::line_sink::LineIndex,
+) -> Option<(Option<u32>, Option<u32>)> {
+    let text = text.trim_end_matches(['\n', '\r']);
+    let last_line = || index.line_of(start + text.len().saturating_sub(1));
+    match event {
+        Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => Some((None, None)),
+        Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(_))) => {
+            // A block that is never closed ends with its last line of code. A container's prefix
+            // (a block quote's `>`) may precede the closing fence.
+            let closing = text
+                .rsplit_once('\n')
+                .map(|(_, last)| last)
+                .and_then(|last| {
+                    let fence = last.trim_start_matches([' ', '\t', '>']).trim_end();
+                    let char = fence.chars().next()?;
+                    (matches!(char, '`' | '~')
+                        && fence.len() >= 3
+                        && fence.chars().all(|c| c == char))
+                    .then(last_line)
+                });
+            Some((Some(index.line_of(start)), closing))
+        }
+        Event::Start(Tag::MetadataBlock(_)) => {
+            Some((Some(index.line_of(start)), Some(last_line())))
+        }
+        _ => None,
+    }
+}
+
 fn expand_event_tabs(event: Event<'_>, tab_width: u8) -> Event<'_> {
     match event {
         Event::Text(t) => Event::Text(expand_tabs(t, tab_width)),
@@ -265,7 +301,8 @@ where
 ///
 /// Emits the OSC 1717 V1 handshake on its own line, then prefixes each rendered content row with
 /// `\x1b]1717;1;c;<line>;;<file_path>\x1b\\` using the 1-based source line of the markdown event
-/// in `source`. Blank separator lines, table borders, and code-block padding lines carry no record.
+/// in `source`. A code block's padding rows carry the records of its fences, if it has them.
+/// Blank separator lines and table borders carry no record.
 #[instrument(level = "debug", skip_all, fields(environment.hostname = environment.hostname.as_str(), environment.base_url = &environment.base_url.as_str()))]
 pub fn push_tty_with_line_metadata<'a, 'e, W, I>(
     settings: &Settings,
@@ -288,16 +325,20 @@ where
     let mut sink = Osc1717Sink::new(writer, file_path);
     sink.write_handshake()?;
     let mut events = events.map(|(event, range)| {
+        let fences = code_block_fences(&event, &source[range.clone()], range.start, &index);
         let event = soft_break_as_hard_break(
             expand_event_tabs(metadata_block_as_code_block(event), tab_width),
             hard_breaks,
         );
         let line = Some(index.line_of(range.start));
-        (event, line)
+        (event, line, fences)
     });
     let StateAndData(final_state, final_data) = events.try_fold(
         StateAndData(State::default(), StateData::default()),
-        |StateAndData(state, data), (event, line)| {
+        |StateAndData(state, mut data), (event, line, fences)| {
+            if let Some(fences) = fences {
+                data.code_block_fences = fences;
+            }
             sink.set_source_line(line);
             write_event(
                 &mut sink,

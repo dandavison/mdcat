@@ -11,7 +11,7 @@ use std::io::{self, Write};
 /// A writer that accepts optional 1-based source line numbers for rendered rows.
 pub(crate) trait LineSink: Write {
     /// Set the 1-based source line for subsequent rendered content, or `None` for
-    /// decorative rows (blank spacing, table rules, code-block padding) that carry no record.
+    /// decorative rows (blank spacing, table rules) that carry no record.
     fn set_source_line(&mut self, line: Option<u32>);
 }
 
